@@ -8,12 +8,13 @@ from .components import cmd_components, expand
 from .nle import cmd_fcpxml, cmd_jianying, cover_scale
 from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_retro, cmd_review
 from .render import cmd_export, cmd_render, focus_place, match_filter
-from .workspace import cmd_analyze, cmd_catalog, cmd_grab, cmd_ingest, cmd_learn, cmd_new
+from .workspace import cmd_analyze, cmd_catalog, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand
 
 CLI_DOC = """Atelier Cut 剪輯工具。用法：python tools/studio.py <指令> -h
 
 new        建立專案 projects/YYMMDD-S01-主題（S=短影音 / L=長影音）
 ingest     毛片攝入：偵測 HEVC/HDR 自動轉 SDR BT.709（原檔備份不刪），可選依月份歸檔
+understand 通用素材理解：掃描專案 raw/ 產出 Shot Cards（動作高光、音訊、調色、可選 VLM/CLIP）
 grab       用 yt-dlp 下載參考影片到 references/<music|editing|storytelling|characters>/
 learn      拆解參考片（小紅書/YouTube/本地）：抽縮圖表、節奏、色彩與音量 → 生成拆解筆記模板
 transcribe faster-whisper 轉錄 → 繁體 .srt + .json（含逐字時間）+ .txt
@@ -37,6 +38,7 @@ stems      Demucs 分離音軌（人聲 / 鼓 / 貝斯 / 其他）→ <歌名>_s
 COMMANDS = {
     "new": cmd_new,
     "ingest": cmd_ingest,
+    "understand": cmd_understand,
     "grab": cmd_grab,
     "learn": cmd_learn,
     "transcribe": cmd_transcribe,
@@ -70,6 +72,14 @@ def main(argv=None):
     s.add_argument("folder", help="要整理的毛片資料夾（如 inbox/ 或 projects/xxx/raw）")
     s.add_argument("--transcode-hevc", action="store_true", help="非 HDR 的 HEVC 也轉成 H.264 方便預覽")
     s.add_argument("--by-month", action="store_true", help="依檔案日期自動分進 YYYY-MM 資料夾")
+
+    s = sub.add_parser("understand", help="通用素材理解：產出結構化 Shot Cards（work/perception/shots.json + shots.md）")
+    s.add_argument("target", help="專案資料夾（如 projects/261218-S01-2026Recap）或任意素材資料夾")
+    s.add_argument("--vision", action="store_true", help="啟用本機 Ollama VLM 語意標註（場景/動作/視線/情緒/個資風險）")
+    s.add_argument("--model", default="qwen3.5:9b", help="Ollama VLM 模型名稱（預設 qwen3.5:9b）")
+    s.add_argument("--clip", action="store_true", help="啟用本機 CLIP ONNX 產生視覺向量（供首尾呼應與 Match Cut 搜尋）")
+    s.add_argument("--limit", type=int, help="僅分析前 N 個素材（快速測試用）")
+    s.add_argument("--force", action="store_true", help="忽略快取，全部重新分析")
 
     s = sub.add_parser("grab")
     s.add_argument("url")

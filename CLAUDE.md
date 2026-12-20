@@ -10,7 +10,11 @@
 2. **任何素材都能進場**：
    - 使用者把毛片丟進 `inbox/` 或 `projects/<專案>/raw/`，可用 `python tools/studio.py ingest <資料夾>` 自動把 HEVC/HDR 轉成標準 `BT.709` SDR（原檔安全備份於 `_原檔備份_HEVC/`，絕不刪除）。
    - 使用者把小紅書／YouTube／B站參考片或教學丟進 `references/`，用 `python tools/studio.py learn <影片>` 抽縮圖（存於 `_meta/`）、量節奏與響度，寫成拆解筆記供後續吸收。
-3. **每次結案必覆盤（提案確認制）**：
+3. **導演提案制與審美對照（不被既有品味鎖死）**：
+   - 讀完 `work/perception/shots.json` 後，AI 不只是「被動聽令剪輯」，而是主動站在**創意總監 / 共同導演**的角度：
+     - 必要時提供**兩種視角提案**（例如「貼近直覺版」vs「風格突破／反常規結構版」），並說明背後的剪輯邏輯與情緒效果。
+     - 審片微調時，若使用者的要求可能削弱張力或流於俗套，AI 應誠實指出代價並給出更高級的替代方案，讓雙方在對照中共同拉高審美上限。
+4. **每次結案必覆盤（提案確認制）**：
    - 成片交付後執行 `python tools/studio.py retro projects/<專案>/work/edit.json` 產出 `work/復盤.md`，包含**國際標準客觀評分**與**編號升級提案**。
    - **經使用者勾選確認後**，AI 才把同意的提案升級進 `references/剪輯守則.md`、`profiles/*.local.md` 或 `tools/atelier/`，讓下一次剪輯持續進化。
 
@@ -35,6 +39,7 @@
 ## 核心工作流與指令
 - `python tools/studio.py new S|L <主題>` — 建立新專案
 - `python tools/studio.py ingest <raw資料夾> [--transcode-hevc] [--by-month]` — HEVC/HDR 轉 BT.709 SDR（原檔備份）
+- `python tools/studio.py understand projects/<專案> [--vision] [--clip]` — 通用素材理解，產出 `work/perception/shots.json` 與 `shots.md`（含動作高光、音訊、調色建議、可選 VLM 視線/情緒/個資標註與 CLIP 向量）
 - `python tools/studio.py learn <參考影片>` — 拆解小紅書／YouTube／本地參考片（附檔寫入 `_meta/`）
 - `python tools/studio.py contact <影片...>` — 產出選段縮圖表
 - `python tools/studio.py render projects/<專案>/work/edit.json` — 自動 `lint` → 接片（強制 `BT.709/tv` + `scene_grade`）→ 輸出（微動態字卡 + 3D Foley J-Cut + `loudnorm`）→ 自動 `review`

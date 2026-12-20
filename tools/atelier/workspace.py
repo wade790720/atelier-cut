@@ -161,3 +161,16 @@ def cmd_catalog(a):
     out = lib / "catalog.json"
     out.write_text(json.dumps({"media": media, "presets": luts}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{out}：{len(media)} 個影音素材、{sum(map(len, luts.values()))} 個調色預設")
+
+
+def cmd_understand(a):
+    """通用素材理解：掃描專案 raw/，產出結構化 Shot Cards（work/perception/shots.json + shots.md）。"""
+    from engine.perception import understand_project
+    understand_project(
+        Path(a.target),
+        vision=a.vision,
+        vision_model=a.model,
+        clip=a.clip,
+        limit=a.limit,
+        force=a.force,
+    )

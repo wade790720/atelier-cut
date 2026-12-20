@@ -24,7 +24,8 @@ atelier-cut/
 │  │  ├─ nle.py                   #   DaVinci Resolve (FCPXML 1.9) 與剪映草稿匯出
 │  │  ├─ workspace.py             #   專案建立、HDR/HEVC 攝入、參考片下載與拆解、素材索引
 │  │  └─ cli.py                   #   CLI 參數解析與內建 selftest
-│  ├─ engine/                     # 知識庫與情緒配方引擎
+│  ├─ engine/                     # 知識庫、素材理解與情緒配方引擎
+│  │  ├─ perception.py            #   通用素材理解（Shot Cards：訊號/動作高光/VLM 語意/CLIP 向量）
 │  │  ├─ measure_media.py         #   素材影格與色彩量測
 │  │  ├─ build_knowledge.py       #   編譯 references/ 筆記與時間軸至 knowledge/
 │  │  ├─ emotion.py               #   情緒配方圖編譯與安全驗證
@@ -85,6 +86,7 @@ atelier-cut/
 | --- | --- |
 | `python tools/studio.py new S\|L <主題>` | 建立新專案（`S` 短影音 9:16 / `L` 長影音 16:9） |
 | `python tools/studio.py ingest <資料夾> [--transcode-hevc] [--by-month]` | 偵測 HDR/HEVC 轉為標準 BT.709 SDR（原檔備份於 `_原檔備份_HEVC/`） |
+| `python tools/studio.py understand projects/<專案> [--vision] [--clip]` | 通用素材理解：產出 `work/perception/shots.json` 與 `shots.md`（動作高光、音訊、調色、可選 VLM/CLIP） |
 | `python tools/studio.py grab <網址> <類別>` | 用 `yt-dlp` 下載參考片（`music` / `editing` / `storytelling` / `characters`） |
 | `python tools/studio.py learn <影片>` | 拆解參考片：產出 `_meta/*_frames.jpg`、切點節奏、響度與 `.md` 拆解筆記模板 |
 | `python tools/studio.py contact <影片...>` | 產出標有秒數的選段縮圖表至 `work/contact/` |

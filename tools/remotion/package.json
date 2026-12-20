@@ -1,0 +1,13 @@
+{
+  "name": "mediastudio-remotion",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts --public-dir=../../library/fonts"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  }
+}

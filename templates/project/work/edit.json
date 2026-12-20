@@ -1,0 +1,14 @@
+{
+ "type": "{TYPE}",
+ "fps": 30,
+ "clips": [
+  {"src": "raw/範例.mp4", "in": 0.0, "out": 5.0}
+ ],
+ "srt": null,
+ "music": null,
+ "music_db": -16,
+  "music_start": 0,
+  "music_tail": 3,
+ "lut": null,
+ "lut_strength": 0.7
+}

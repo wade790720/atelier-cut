@@ -1,0 +1,58 @@
+{
+ "type": "S",
+ "fps": 30,
+ "clips": [
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9748.MOV",
+   "in": 24,
+   "out": 25.5,
+   "mute": true
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9751.MOV",
+   "in": 20,
+   "out": 21.2,
+   "mute": true
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9755.MOV",
+   "in": 7,
+   "out": 8.0,
+   "mute": true
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9759.MOV",
+   "in": 3,
+   "out": 4.2,
+   "mute": true
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9758.MOV",
+   "in": 32,
+   "out": 34.4,
+   "volume_db": -10,
+   "use": {
+    "brake": {}
+   }
+  }
+ ],
+ "music_cues": [
+  {
+   "src": "library/music/chill/video beats.mp3",
+   "at": 0,
+   "in": 12,
+   "out": 20.3,
+   "level": -18,
+   "fade_in": 1,
+   "fade_out": 1.5
+  }
+ ],
+ "music_tail": 0,
+ "lut": "重磅電影",
+ "lut_strength": 0.6,
+ "lint_ignore": [
+  "L06",
+  "L01",
+  "L02"
+ ]
+}

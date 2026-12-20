@@ -1,0 +1,39 @@
+{
+ "type": "S",
+ "fps": 30,
+ "clips": [
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_1601.MOV",
+   "in": 1.5,
+   "out": 5.5,
+   "mute": true,
+   "amb": -30,
+   "use": {
+    "intro_card": {
+     "name": "小芒果",
+     "role": "今年最大的驚喜",
+     "note": "2026.08 出生"
+    }
+   }
+  }
+ ],
+ "music_cues": [
+  {
+   "src": "library/music/emotional/Felicity - Isaac Shepard (Deep Joy) - IsaacSAlbum.mp3",
+   "at": 0,
+   "in": 60,
+   "out": 64,
+   "level": -19,
+   "fade_in": 1,
+   "fade_out": 1.5
+  }
+ ],
+ "music_tail": 0,
+ "lut": "重磅電影",
+ "lut_strength": 0.6,
+ "lint_ignore": [
+  "L06",
+  "L01",
+  "L02"
+ ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "build_pause_payoff.v1",
+  "status": "hypothesis",
+  "goal": "讓觀眾在加速後注意到關鍵動作的現場聲",
+  "sources": ["R05", "R07", "R19", "R23", "references/components/brake/work/edit.json"],
+  "requires": ["動作結果已定位", "前段有配樂", "落點有可用現場聲"],
+  "sequence": [
+    {"role": "build", "operation": "shorten_clips", "preserve": "event"},
+    {"role": "pause", "anchor": "payoff.start", "track": "music", "offset_seconds": [-1.2, 0], "db": -30},
+    {"role": "payoff", "operation": "hold_through_result", "clip_patch": {"use": {"brake": {"dur": 1.2, "db": -30}}}}
+  ],
+  "compile_note": "pause 描述預期效果，由 payoff 的 brake 一次產生，禁止重複加 duck。",
+  "fallback": "缺少可用聲音時只試鏡長對比，缺少動作結果時跳過本公式",
+  "fixture": {"fps": 30, "clip_frames": [45, 36, 30, 36, 72], "duck_frames": [111, 147]},
+  "control": "保留同樣鏡頭、剪點、音量設定，移除 brake",
+  "review": "盲看兩版，記錄注意到的動作、轉折時間及是否覺得聲音中斷突兀"
+}

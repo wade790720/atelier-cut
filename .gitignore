@@ -1,0 +1,73 @@
+# ============================================================
+# Atelier Cut — Open-Source-Friendly .gitignore
+# Track ONLY core engine, rules, notes, templates, and example profiles.
+# Ignore ALL raw footage, renders, heavy assets, models, experiments, and personal local files.
+# ============================================================
+
+# --- User Media, Projects, Experiments & Archive ---
+inbox/*
+!inbox/.keep
+archive/*
+!archive/.keep
+projects/*
+!projects/.keep
+experiments/
+
+# --- Heavy / Licensed Shared Assets (Music, SFX, LUTs, Overlays, Fonts) ---
+library/music/**
+library/sfx/**
+library/overlays/**
+library/luts/**
+library/fonts/*.otf
+library/fonts/*.ttf
+library/fonts/*.ttc
+library/fonts/*.woff*
+library/catalog.json
+!library/**/.keep
+
+# --- Local AI Models ---
+tools/models/
+
+# --- Reference Videos, Large Media & Machine-Generated Sidecars (Keep .md Notes Tracked!) ---
+references/**/*.mp4
+references/**/*.mov
+references/**/*.mkv
+references/**/*.webm
+references/**/*.avi
+references/**/*.mp3
+references/**/*.wav
+references/**/*.m4a
+references/**/*.jpg
+references/**/*.jpeg
+references/**/*.png
+references/**/*.pdf
+references/**/*.info.json
+references/**/_meta/
+references/components/*/out/
+references/components/*/work/render.mp4
+references/components/*/work/review_sheet.jpg
+!references/components/index.html
+
+# --- Generated Knowledge Caches & Preview Images (Keep README & Indexes Tracked) ---
+knowledge/metrics/
+knowledge/*.jpg
+knowledge/*.json
+
+# --- Personal Taste Profiles (Only *.example.md Is Tracked) ---
+profiles/*.local.md
+profiles/*.local.json
+profiles/refs/
+
+# --- Build / Runtime / OS Artifacts ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+tools/remotion/node_modules/
+tools/remotion/out/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+migration_log.csv

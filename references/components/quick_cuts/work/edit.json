@@ -1,0 +1,45 @@
+{
+ "type": "S",
+ "fps": 30,
+ "clips": [
+  {
+   "use": {
+    "quick_cuts": {
+     "srcs": [
+      "../../../projects/261218-S01-2026Recap/raw/IMG_9251.JPG",
+      "../../../projects/261218-S01-2026Recap/raw/IMG_9253.JPG",
+      "../../../projects/261218-S01-2026Recap/raw/IMG_E9277.JPG",
+      "../../../projects/261218-S01-2026Recap/raw/IMG_9475.JPG"
+     ],
+     "each": 0.35
+    }
+   }
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9259.MOV",
+   "in": 4.4,
+   "out": 8.2,
+   "mute": true,
+   "amb": -29
+  }
+ ],
+ "music_cues": [
+  {
+   "src": "library/music/emotional/Track in Time (Piano Version) - Dennis Kuo.mp3",
+   "at": 0,
+   "in": 12,
+   "out": 17.2,
+   "level": -19,
+   "fade_in": 1,
+   "fade_out": 1.5
+  }
+ ],
+ "music_tail": 0,
+ "lut": "重磅電影",
+ "lut_strength": 0.6,
+ "lint_ignore": [
+  "L06",
+  "L01",
+  "L02"
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "type": "S",
+ "fps": 30,
+ "clips": [
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9562.JPG",
+   "in": 0,
+   "out": 2.4,
+   "fade_out": 1.0
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_9699.MOV",
+   "in": 0.3,
+   "out": 3.8,
+   "mute": true,
+   "use": {
+    "chapter": {
+     "kicker": "第二章",
+     "text": "上海的夜晚",
+     "sub": "MAY — JUN"
+    }
+   }
+  }
+ ],
+ "music_cues": [
+  {
+   "src": "library/music/emotional/Track in Time (Piano Version) - Dennis Kuo.mp3",
+   "at": 0,
+   "in": 30,
+   "out": 33.4,
+   "level": -19,
+   "fade_in": 1,
+   "fade_out": 1.5
+  },
+  {
+   "src": "library/music/chill/video beats.mp3",
+   "at": 2.4,
+   "in": 0,
+   "out": 3.5,
+   "level": -20,
+   "fade_in": 1,
+   "fade_out": 1.5
+  }
+ ],
+ "music_tail": 0,
+ "lut": "重磅電影",
+ "lut_strength": 0.6,
+ "lint_ignore": [
+  "L06",
+  "L01",
+  "L02"
+ ]
+}

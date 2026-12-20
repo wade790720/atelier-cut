@@ -1,0 +1,38 @@
+{
+ "type": "S",
+ "fps": 30,
+ "clips": [
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/IMG_1752.MOV",
+   "in": 2,
+   "out": 7,
+   "mute": true,
+   "amb": -30,
+   "use": {
+    "hollow_title": {
+     "text": "大海",
+     "len": 3
+    }
+   }
+  }
+ ],
+ "music_cues": [
+  {
+   "src": "library/music/emotional/Track in Time (Piano Version) - Dennis Kuo.mp3",
+   "at": 0,
+   "in": 20,
+   "out": 25,
+   "level": -19,
+   "fade_in": 1,
+   "fade_out": 1.5
+  }
+ ],
+ "music_tail": 0,
+ "lut": "重磅電影",
+ "lut_strength": 0.6,
+ "lint_ignore": [
+  "L06",
+  "L01",
+  "L02"
+ ]
+}

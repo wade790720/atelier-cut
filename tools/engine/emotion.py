@@ -23,6 +23,10 @@ def compile_graph():
     add('release','短暫抽掉配樂，讓現場聲突出','brake R05 R07 R23','subtract contrast','前段有音樂，落點有原聲','duck',
         patch=read(REF/'情緒配方樣本.json')['sequence'][2]['clip_patch'])
     add('end','離場留白','R08 R02','subtract','音樂有淡出，最後一鏡保留結果','tail',fade=.65)
+    add('music_handoff','換歌時先用一個聲音接住觀眾，再讓第二首歌進來','note/光是看这个视频就能学到很多剪辑技巧/1 note/光是看这个视频就能学到很多剪辑技巧/4 R07 R23 jcut','sequence subtract',
+        '新歌在這一鏡進場，前一首已結束 0.5–4 秒，空檔有音效、台詞、清唱或現場聲','handoff',gap=[.5,4])
+    add('think_feel','先用節拍鋪陳，轉折那一刀換成旋律','note/油管大神5分钟剪辑课迅速提升配乐技巧/1 note/油管大神5分钟剪辑课迅速提升配乐技巧/2 R07 R05','contrast sync',
+        '相鄰兩首配樂依序標 role: think、role: feel，後者進場離這一刀 0.5 秒內','turn',tolerance=.5)
     for args in [
         ('nostalgia','熟悉感轉為懷念','R01 R24 R08 quote_line','echo offset','同一主題在兩段時間出現'),
         ('portrait','定格建立人物記憶','F1 T2 intro_card R26','protect parallel','輪廓清楚，姓名已確認'),
@@ -87,6 +91,38 @@ def compose(e,r,i,events,project=None):
     elif a=='tail':
         require(i==len(e['clips'])-1 and duration>r['fade'] and all(m.get('fade_out') for m in cues))
         c['fade_out']=r['fade']
+    elif a in ('handoff','turn'):
+        cues=sorted(cues,key=lambda m:m['at'])
+        pairs=list(zip(cues,cues[1:]))
+        if a=='turn':
+            require(any(p.get('role')=='think' and n.get('role')=='feel' and abs(n['at']-start)<=r['tolerance'] for p,n in pairs))
+        else:
+            lo,hi=r['gap']
+            sfx=studio.expand(e).get('sfx',[])
+            def bridged(p,n):
+                end=p['at']+p['out']-p['in']
+                return (start<=n['at']<start+duration and lo<=round(n['at']-end,3)<=hi and
+                        (any(end-lo<=s['at']<n['at'] for s in sfx) or (start<=n['at']-lo and audible())))
+            require(any(bridged(p,n) for p,n in pairs))
     else: raise ValueError('僅供提案 '+r['id'])
     return dict(formula=r['id'],clip=i,start_frame=round(start*e.get('fps',30)),why=r['goal'],techniques=r['techniques'])
-if __name__=='__main__':compile_graph()
+
+def check():
+    recipes=read(K/'formulas.json')
+    def passes(key,second_at,sfx=(),roles=('think','feel')):
+        e=dict(type='S',clips=[dict(src='a.jpg',**{'in':0,'out':5}),dict(src='b.jpg',mute=True,**{'in':0,'out':5})],sfx=list(sfx),
+               music_cues=[{'at':1,'in':0,'out':4,'role':roles[0]},{'at':second_at,'in':0,'out':4,'role':roles[1]}])
+        try:return bool(compose(e,recipes[key],1,{}))
+        except ValueError:return False
+    hit=[dict(src='hit.wav',at=5)]
+    assert passes('music_handoff',6,hit)
+    assert not passes('music_handoff',6)          # 空檔沒有聲音
+    assert not passes('music_handoff',5,hit)      # 直接硬接
+    assert not passes('music_handoff',9.5,hit)    # 空太久
+    assert passes('think_feel',5.4)
+    assert not passes('think_feel',6)             # 沒對到轉折
+    assert not passes('think_feel',5,roles=('feel','think'))
+    print('emotion check ok')
+if __name__=='__main__':
+    compile_graph()
+    check()

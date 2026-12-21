@@ -43,5 +43,5 @@ python -X utf8 tools/engine/emotion_catalog.py
 - sources.json 列出來源。media.json 指向各檔 metrics。影片樣本依序為來源秒數、亮度平均、亮度標準差、與前次取樣的平均絕對亮度差、R、G、B。間距依資料列 sampling 或時間戳判斷。抽樣差不能當成光流或跨片速度。靜態圖記錄尺寸與平均色。
 - timelines.json 保存原始切點與逐字稿段落。語音交集採左閉右開。techniques.json 的 speech_hint 是校正文字與原逐字詞的順序比對，至少六字且覆蓋 55% 才列出。旁白和示範可能不同步。沒有教學旁白的示範只引用筆記。
 - atoms.json 與 operators.json 是原子與運算字典。文字命中只是索引提示。techniques.json 區分守則、元件、母技法、教學、示範、案例與研究摘記。paper.json 是本地論文逐頁文字，判讀沿用現有研究筆記。
-- relationships.json 以三元組列出關聯。shares_atoms 表示共用至少兩個原子，並非因果驗證。formulas.json 的 action 為空時只能提案。open、release、end 會調整剪輯，event、build 只驗證條件。其他八組不會自動渲染。順序由實驗腳本指定，尚無通用故事搜尋器。
+- relationships.json 以三元組列出關聯。shares_atoms 表示共用至少兩個原子，並非因果驗證。formulas.json 的 action 為空時只能提案。open、release、end 會調整剪輯，event、build、music_handoff、think_feel 只驗證條件，think_feel 要先在 music_cues 標 role: think 或 feel。其他八組不會自動渲染。順序由實驗腳本指定，尚無通用故事搜尋器。
 - 元件示例包含原本的 lint_ignore，實驗不沿用。配樂降音在 MP4 驗證，沒有驗證剪映還原。每次更新後可查 coverage.json，檔數包括同一影片的不同附檔。

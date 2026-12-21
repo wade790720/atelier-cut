@@ -40,7 +40,7 @@ def publish(media):
           '逐字稿、字幕與文字檔是同一段語音的不同格式，以 JSON 為時間軸。步驟採校正筆記。抽格、文字命中與共同原子都只能提示關聯，不能證明心理效果。','',
           '## 配方與條件','', '|目的|組合|必要條件|程式能力|','|---|---|---|---|']
     for id,r in recipes.items():
-        mode={None:'提案','protect':'檢查事件','accelerate':'檢查遞減'}.get(r['action'],'修改剪輯')
+        mode={None:'提案','protect':'檢查事件','accelerate':'檢查遞減','handoff':'檢查換歌','turn':'檢查轉折'}.get(r['action'],'修改剪輯')
         rows.append(f'|{id} · {r["goal"]}|{" ＋ ".join(r["techniques"])}|{r["requires"]}|{mode}|')
     rows+=['','## 元件與守則','']
     for id,c in cards.items():

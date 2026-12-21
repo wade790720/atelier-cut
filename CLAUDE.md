@@ -28,7 +28,7 @@
 | `tools/models/` | 本地 AI 權重（如 CLIP ONNX） | 忽略 | 只讀 |
 | `profiles/` | `default.example.md`（範本）與 `*.local.md`（個人品味） | 只追範本 | 只讀；確認後更新 |
 | `references/` | `剪輯守則.md`、拆解筆記 `.md`、參考片與 `_meta/` 附檔 | 只追 `.md` 與範例設定 | 讀＆寫筆記 |
-| `knowledge/` | 情緒引擎索引與文件（`metrics/` 與預覽圖忽略） | 只追文件 | 由 `tools/engine/` 重建 |
+| `knowledge/` | 情緒引擎索引與文件（自動編譯產物統一收於 `knowledge/data/`，不進 Git） | 只追文件 | 由 `tools/engine/` 重建 |
 | `templates/project/` | 新專案模板 | 追蹤 | 改模板前先問 |
 | `inbox/` | 待分配毛片 | 忽略 | 只讀；開案時搬進 `raw/` |
 | `projects/YYMMDD-S01-主題/` | `brief.md`、`raw/`（唯讀）、`work/`、`out/` | 忽略 | `raw/` 嚴禁修改刪除 |
@@ -47,7 +47,10 @@
 - `python tools/studio.py fcpxml projects/<專案>/work/edit.json` — 匯出 FCPXML 1.9 時間軸，1 鍵進 **DaVinci Resolve** 精雕
 - `python tools/studio.py jianying projects/<專案>/work/edit.json` — 匯出剪映草稿
 - `python tools/studio.py retro projects/<專案>/work/edit.json` — 產出提案確認制 `work/復盤.md`
-- `python tools/studio.py selftest` — 執行核心工具單元自檢
+- `python tools/studio.py stems <歌曲> --out projects/<專案>/work` — Demucs 分離人聲／鼓／貝斯／伴奏
+- `python tools/studio.py beats <音檔> [--out beats.json]` — 偵測配樂 BPM 與強拍／章節重音落點
+- `python tools/studio.py clean projects/<專案> [--dry-run]` — 清理 `work/` 可重建中繼檔（保留 `raw/`、`out/`、`edit.json`）
+- `python tools/studio.py selftest` — 執行核心工具單元自檢（完整測試：`python -m unittest discover -s tests -v`）
 
 ## 輸出與品質鐵律
 - 規格：`S = 1080×1920`、`L = 1920×1080`；H.264 `yuv420p`、嚴格 **`BT.709 / tv`**、AAC `192k`、`+faststart`、響度 `-16..-14 LUFS`、Peak `<= -1.0 dBFS`。

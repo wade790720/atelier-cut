@@ -65,15 +65,20 @@ atelier-cut/
 
 ## 快速開始
 
-1. 複製個人品味範本：
+1. 安裝核心依賴（AI 進階功能如 Whisper / Demucs / CLIP 可選裝 `requirements-ai.txt`）：
+   ```powershell
+   pip install -r requirements.txt
+   ```
+2. 複製個人品味範本：
    ```powershell
    Copy-Item profiles\default.example.md profiles\me.local.md
    ```
-2. 執行內建自檢確認環境正常：
+3. 執行自檢與單元測試確認環境正常：
    ```powershell
    python -X utf8 tools/studio.py selftest
+   python -X utf8 -m unittest discover -s tests -v
    ```
-3. 建立新專案並開始剪輯：
+4. 建立新專案並開始剪輯：
    ```powershell
    python -X utf8 tools/studio.py new S 主題名稱
    ```
@@ -104,7 +109,9 @@ atelier-cut/
 | `python tools/studio.py components` | 列出所有剪輯元件並重建 `references/components/index.html` |
 | `python tools/studio.py catalog` | 重建 `library/catalog.json` 素材索引 |
 | `python tools/studio.py stems <歌曲> --out projects/<專案>/work` | Demucs 分離人聲、鼓、貝斯與其他樂器（加 `--two vocals` 只分人聲與伴奏） |
-| `python tools/engine/build_knowledge.py` | 編譯 `references/` 筆記與時間軸至 `knowledge/` |
+| `python tools/studio.py beats <音檔> [--out beats.json]` | 偵測配樂 BPM 與強拍／章節重音落點，供卡點參考 |
+| `python tools/studio.py clean projects/<專案> [--dry-run]` | 清理專案 `work/` 可重建中繼檔（保留 `raw/`、`out/`、`edit.json`） |
+| `python tools/engine/build_knowledge.py` | 編譯 `references/` 筆記與時間軸至 `knowledge/data/` |
 
 ## 輸出與品質規格
 
@@ -119,4 +126,4 @@ atelier-cut/
 
 - **場景分級調色（推薦）**：在 `edit.json` 開啟 `"scene_grade": true`，依鏡頭自動選擇 `sky_ocean` / `indoor_warm` / `night_neon` / `daylight_travel`，保持 BT.709 通透感。
 - **LUT 套色**：`--lut` 可填資料夾名（如 `重磅電影`）、檔名（`重磅電影3`）或 `.cube` 路徑，搭配 `--lut-strength 0.5–0.8`。
-- **字幕字型**：放進 `library/fonts/` 即可直接以 `--font` 使用（推薦 `Source Han Sans TW Light`、`Source Han Serif TW SemiBold` 或 `Microsoft JhengHei`）。
+- **字幕字型與樣式**：放進 `library/fonts/` 並跑 `catalog` 即可直接以 `--font` 或字卡 `style` 使用（內建 `reels_italic` 對應 `TTZhiHeiF-W4.ttf` 黃白 10° 斜體樣式，並自動透過 `cmap` + `OpenCC` 智慧處理簡碼映繁字型缺字）。

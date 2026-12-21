@@ -19,6 +19,8 @@ ENC = [
 
 MEDIA = {".mp4", ".mov", ".mp3", ".wav", ".m4a", ".mkv", ".webm"}
 IMAGE = {".jpg", ".jpeg", ".png", ".webp"}
+FONT_EXTS = {".ttf", ".otf", ".ttc"}
+LUT_EXTS = {".cube", ".3dl"}
 SHUTTER = "library/sfx/BRS_Camera_D50_ShutterClick1.wav"
 
 FONT_DIRS = [
@@ -121,20 +123,61 @@ def find_font(name):
     return str(hit)
 
 
+_CMAP_CACHE = {}
+_OPENCC_T2S = None
+
+
+def _font_cmap(font_path):
+    key = str(Path(font_path).resolve())
+    if key not in _CMAP_CACHE:
+        try:
+            from fontTools.ttLib import TTFont
+            _CMAP_CACHE[key] = TTFont(key, fontNumber=0).getBestCmap() or {}
+        except Exception:
+            _CMAP_CACHE[key] = None
+    return _CMAP_CACHE[key]
+
+
+def map_text_for_font(font_path, text):
+    """智慧字元映射：先查字型 cmap，缺字時才用 OpenCC t2s 轉成對應簡體碼（支援簡碼映繁字型如 TTZhiHeiF-W4.ttf）。"""
+    if not text:
+        return text
+    cmap = _font_cmap(font_path)
+    if not cmap:
+        return text
+    if all(ch.isspace() or ord(ch) in cmap for ch in text):
+        return text
+    global _OPENCC_T2S
+    if _OPENCC_T2S is None:
+        try:
+            import opencc
+            _OPENCC_T2S = opencc.OpenCC("t2s")
+        except Exception:
+            _OPENCC_T2S = False
+    if not _OPENCC_T2S:
+        return text
+    out = []
+    for ch in text:
+        if ch.isspace() or ord(ch) in cmap:
+            out.append(ch)
+        else:
+            alt = _OPENCC_T2S.convert(ch)
+            out.append(alt if len(alt) == 1 and ord(alt) in cmap else ch)
+    return "".join(out)
+
+
 def check_glyphs(font_path, text):
     """檢查字型是否缺字（避免繁中「坂」「・」變成豆腐塊）；缺字時回傳缺失字元清單。"""
-    try:
-        from fontTools.ttLib import TTFont
-        cmap = TTFont(font_path, fontNumber=0).getBestCmap() or {}
-        missing = [ch for ch in text if not ch.isspace() and ord(ch) not in cmap]
-        if missing:
-            print(
-                f"⚠ 字型 {Path(font_path).name} 缺少字元：{''.join(dict.fromkeys(missing))}（建議改用 SourceHanSansTW-Light.otf）",
-                file=sys.stderr,
-            )
-        return missing
-    except Exception:
+    cmap = _font_cmap(font_path)
+    if not cmap:
         return []
+    missing = [ch for ch in text if not ch.isspace() and ord(ch) not in cmap]
+    if missing:
+        print(
+            f"⚠ 字型 {Path(font_path).name} 缺少字元：{''.join(dict.fromkeys(missing))}（建議改用 SourceHanSansTW-Light.otf）",
+            file=sys.stderr,
+        )
+    return missing
 
 
 def _media_info(f):

@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from .audio import loudness
-from .common import BT709_SCALE, BT709_SETPARAMS, ENC, MEDIA, ROOT, TEMPLATE, duration, probe, run, workdir
+from .common import BT709_SCALE, BT709_SETPARAMS, ENC, FONT_EXTS, LUT_EXTS, MEDIA, ROOT, TEMPLATE, duration, probe, run, workdir
 
 
 def cmd_new(a):
@@ -143,12 +143,13 @@ def cmd_learn(a):
 
 def cmd_catalog(a):
     lib = ROOT / "library"
-    media, luts = [], {}
+    media, fonts, luts = [], [], {}
     for f in sorted(lib.rglob("*")):
         if not f.is_file() or f.name in ("catalog.json", ".keep"):
             continue
         rel = f.relative_to(ROOT).as_posix()
-        if f.suffix.lower() in MEDIA:
+        ext = f.suffix.lower()
+        if ext in MEDIA:
             info = probe(f)
             v = next((s for s in info["streams"] if s["codec_type"] == "video"), None)
             media.append({
@@ -156,11 +157,56 @@ def cmd_catalog(a):
                 "duration_s": round(float(info["format"].get("duration", 0)), 1),
                 **({"size": f"{v['width']}x{v['height']}"} if v and "width" in v else {}),
             })
-        else:
+        elif ext in FONT_EXTS:
+            entry = {"path": rel, "name": f.name}
+            try:
+                from PIL import ImageFont
+                fam, sty = ImageFont.truetype(str(f), 32).getname()
+                entry["family"] = f"{fam} {sty}".strip()
+            except Exception:
+                pass
+            fonts.append(entry)
+        elif ext in LUT_EXTS:
             luts.setdefault(f.parent.relative_to(lib).as_posix(), []).append(f.name)
     out = lib / "catalog.json"
-    out.write_text(json.dumps({"media": media, "presets": luts}, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"{out}：{len(media)} 個影音素材、{sum(map(len, luts.values()))} 個調色預設")
+    out.write_text(json.dumps({"media": media, "fonts": fonts, "luts": luts}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{out}：{len(media)} 個影音素材、{len(fonts)} 個字型、{sum(map(len, luts.values()))} 個調色 LUT")
+
+
+def clean_project(project_dir, dry_run=False):
+    """清理專案 work/ 內可重建的中繼檔（保留 raw/、out/、edit*.json、.md、.srt、perception/、contact/）。"""
+    proj = Path(project_dir).resolve()
+    work = proj / "work"
+    if not work.is_dir():
+        return [], 0
+    targets = []
+    for p in sorted(work.iterdir()):
+        name = p.name
+        is_temp_dir = p.is_dir() and (
+            name.startswith("_") or name.endswith(("_titles", "_cache", "_tmp", "_stems")) or name in ("titles", "remotion_cache")
+        )
+        is_temp_file = p.is_file() and (
+            name.startswith(("render", "_tmp", "tmp_")) and p.suffix.lower() in (".mp4", ".mov", ".wav", ".aac", ".png", ".txt")
+        )
+        if is_temp_dir or is_temp_file:
+            sz = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.is_dir() else p.stat().st_size
+            targets.append((p, sz))
+    total_bytes = sum(sz for _, sz in targets)
+    if not dry_run:
+        for p, _ in targets:
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+            else:
+                p.unlink(missing_ok=True)
+    return targets, total_bytes
+
+
+def cmd_clean(a):
+    targets, total_bytes = clean_project(a.project, dry_run=a.dry_run)
+    tag = "[DRY-RUN] " if a.dry_run else ""
+    for p, sz in targets:
+        print(f"{tag}{'刪除目錄' if p.is_dir() else '刪除檔案'}：{p.name}（{sz / 1048576:.1f} MB）")
+    print(f"{tag}clean 完成：{len(targets)} 項，共釋放 {total_bytes / 1048576:.1f} MB")
 
 
 def cmd_understand(a):

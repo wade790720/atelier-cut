@@ -66,6 +66,47 @@ LINT_RULES = [
 ]
 
 
+def validate_edit_schema(e, project=None):
+    """在進入 FFmpeg 渲染前驗證 edit.json 基本結構、數值區間與素材路徑。回傳錯誤訊息清單。"""
+    errs = []
+    if not isinstance(e, dict):
+        return ["edit.json 頂層必須是 JSON 物件"]
+    if e.get("type") not in ("S", "L"):
+        errs.append(f"type 必須是 'S' 或 'L'（目前：{e.get('type')!r}）")
+    clips = e.get("clips")
+    if not isinstance(clips, list) or not clips:
+        errs.append("clips 必須是非空陣列")
+    else:
+        for i, c in enumerate(clips):
+            if not isinstance(c, dict):
+                errs.append(f"clips[{i}] 必須是物件")
+                continue
+            if "src" not in c and "stack" not in c:
+                errs.append(f"clips[{i}] 缺少 src 或 stack")
+            if "in" not in c or "out" not in c:
+                errs.append(f"clips[{i}] 缺少 in 或 out")
+            elif not (isinstance(c["in"], (int, float)) and isinstance(c["out"], (int, float))) or c["out"] <= c["in"]:
+                errs.append(f"clips[{i}] 時間區間無效：in={c.get('in')}, out={c.get('out')}")
+            spd = c.get("speed", 1)
+            if not isinstance(spd, (int, float)) or spd <= 0:
+                errs.append(f"clips[{i}] speed 必須 > 0（目前：{spd!r}）")
+            if project is not None:
+                for s in c.get("stack", [c.get("src")]):
+                    if isinstance(s, str) and not resolve(s, project).exists():
+                        errs.append(f"clips[{i}] 找不到素材檔：{s}")
+    for i, t in enumerate(e.get("titles", [])):
+        if not isinstance(t, dict) or "start" not in t or "end" not in t:
+            errs.append(f"titles[{i}] 缺少 start 或 end")
+        elif t["end"] <= t["start"]:
+            errs.append(f"titles[{i}] 時間區間無效：start={t.get('start')}, end={t.get('end')}")
+    for i, o in enumerate(e.get("overlays", [])):
+        if not isinstance(o, dict) or "comp" not in o or "start" not in o or "end" not in o:
+            errs.append(f"overlays[{i}] 缺少 comp / start / end")
+        elif o["end"] <= o["start"]:
+            errs.append(f"overlays[{i}] 時間區間無效：start={o.get('start')}, end={o.get('end')}")
+    return errs
+
+
 def timeline(e, project):
     tl, t = [], 0.0
     for c in e["clips"]:
@@ -78,7 +119,11 @@ def timeline(e, project):
 def lint(edit):
     """回傳 [(規則, 守則, 問題)]。edit.json 的 "lint_ignore": ["L07"] 可略過已決定接受的規則。"""
     e = load_edit(edit)
-    tl, skip = timeline(e, edit.parent.parent), set(e.get("lint_ignore", []))
+    project = edit.parent.parent
+    schema_errs = validate_edit_schema(e, project=project)
+    if schema_errs:
+        return [("SCHEMA", "edit.json 結構檢查", m) for m in schema_errs]
+    tl, skip = timeline(e, project), set(e.get("lint_ignore", []))
     return [(rid, ref, m) for rid, ref, fn in LINT_RULES if rid not in skip for m in fn(e, tl)]
 
 

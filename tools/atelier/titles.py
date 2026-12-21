@@ -5,7 +5,7 @@ import math
 import shutil
 import subprocess
 
-from .common import FONT_DIRS, REMOTION, ROOT, check_glyphs, find_font, run
+from .common import FONT_DIRS, REMOTION, ROOT, check_glyphs, find_font, map_text_for_font, run
 
 
 def _ease_out_cubic(p):
@@ -18,9 +18,9 @@ def _ease_in_out_sine(p):
     return 0.5 - 0.5 * math.cos(math.pi * p)
 
 
-def _draw_tracked(img, mask, text, font, cx, y, track, alpha=250, left_x=None, shadow_a=140):
+def _draw_tracked(img, mask, text, font, cx, y, track, alpha=250, left_x=None, shadow_a=140, color=(255, 255, 255)):
     from PIL import ImageDraw
-    if alpha <= 1:
+    if alpha <= 1 or not text:
         return
     adv = [font.getlength(ch) for ch in text]
     sp = font.size * track
@@ -28,14 +28,25 @@ def _draw_tracked(img, mask, text, font, cx, y, track, alpha=250, left_x=None, s
     x = left_x if left_x is not None else (cx - tw / 2)
     d_img, d_msk = ImageDraw.Draw(img), ImageDraw.Draw(mask)
     sa = int(shadow_a * (alpha / 255.0))
+    fill = (*color[:3], int(alpha))
     for ch, a_ in zip(text, adv):
-        d_img.text((x, y), ch, font=font, fill=(255, 255, 255, int(alpha)))
+        d_img.text((x, y), ch, font=font, fill=fill)
         d_msk.text((x, y), ch, font=font, fill=sa)
         x += a_ + sp
 
 
+def _shear_rgba(img, shear):
+    from PIL import Image
+    if not shear:
+        return img
+    cy = img.height / 2.0
+    return img.transform(
+        img.size, Image.Transform.AFFINE, (1, shear, -shear * cy, 0, 1, 0), resample=Image.Resampling.BICUBIC
+    )
+
+
 def make_animated_title(t, w, h, fps, out_mov):
-    """30fps RGBA 微動態字卡（Cubic Ease-Out 浮現＋細微字距呼吸，支援 hero / vertical_spine / chapter / line）。"""
+    """30fps RGBA 微動態字卡（Cubic Ease-Out 浮現＋細微字距呼吸，支援 hero / vertical_spine / chapter / line / reels_italic）。"""
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
     dur = max(0.5, t["end"] - t["start"])
     nframes = max(1, round(dur * fps))
@@ -45,16 +56,33 @@ def make_animated_title(t, w, h, fps, out_mov):
         for name in names:
             hit = next((d / name for d in FONT_DIRS if (d / name).is_file()), None)
             if hit:
-                check_glyphs(str(hit), f"{t.get('kicker', '')}{t.get('text', '')}{t.get('sub', '')}")
-                return ImageFont.truetype(str(hit), int(px))
-        return ImageFont.truetype(find_font("SourceHanSansTW-Light.otf"), int(px))
+                return str(hit), ImageFont.truetype(str(hit), int(px))
+        fp = find_font("SourceHanSansTW-Light.otf")
+        return fp, ImageFont.truetype(fp, int(px))
 
-    fn_zh_k = _font(["SourceHanSansTW-Light.otf", "msjhl.ttc"], w * 0.029)
-    fn_zh_m = _font(["SourceHanSansTW-Light.otf", "msjhl.ttc"], w * 0.068)
-    fn_zh_l = _font(["SourceHanSansTW-Light.otf", "msjhl.ttc"], w * 0.046)
-    fn_en_l = _font(["SF-Pro-Text-Light.otf", "segoeuil.ttf", "SourceHanSansTW-Light.otf"], w * 0.028)
-    fn_hero_n = _font(["LINESeedTW_OTF_Th.otf", "SF-Pro-Text-Light.otf", "segoeuil.ttf"], 78 if st == "vertical_spine" else w * 0.132)
-    fn_hero_s = _font(["SF-Pro-Text-Light.otf", "segoeuil.ttf", "SourceHanSansTW-Light.otf"], 20 if st == "vertical_spine" else w * 0.025)
+    custom_font = [t["font"]] if t.get("font") else []
+    fp_zh_k, fn_zh_k = _font([*custom_font, "SourceHanSansTW-Light.otf", "msjhl.ttc"], w * 0.029)
+    fp_zh_m, fn_zh_m = _font([*custom_font, "SourceHanSansTW-Light.otf", "msjhl.ttc"], w * 0.068)
+    fp_zh_l, fn_zh_l = _font([*custom_font, "SourceHanSansTW-Light.otf", "msjhl.ttc"], w * 0.046)
+    fp_en_l, fn_en_l = _font([*custom_font, "SF-Pro-Text-Light.otf", "segoeuil.ttf", "SourceHanSansTW-Light.otf"], w * 0.028)
+    fp_hero_n, fn_hero_n = _font([*custom_font, "LINESeedTW_OTF_Th.otf", "SF-Pro-Text-Light.otf", "segoeuil.ttf"], 78 if st == "vertical_spine" else w * 0.132)
+    fp_hero_s, fn_hero_s = _font([*custom_font, "SF-Pro-Text-Light.otf", "segoeuil.ttf", "SourceHanSansTW-Light.otf"], 20 if st == "vertical_spine" else w * 0.025)
+    fp_reels_top, fn_reels_top = _font([*custom_font, "TTZhiHeiF-W4.ttf", "NotoSansTC-VF.ttf", "SourceHanSansTW-Light.otf"], w * 0.052)
+    fp_reels_main, fn_reels_main = _font([*custom_font, "TTZhiHeiF-W4.ttf", "NotoSansTC-VF.ttf", "SourceHanSansTW-Light.otf"], w * 0.078)
+
+    def _prep(fp, s):
+        if not s:
+            return ""
+        mapped = map_text_for_font(fp, s)
+        check_glyphs(fp, mapped)
+        return mapped
+
+    txt_kicker = _prep(fp_reels_top if st == "reels_italic" else fp_zh_k, t.get("kicker", ""))
+    txt_main = _prep(
+        fp_reels_main if st == "reels_italic" else (fp_hero_n if st in ("hero", "vertical_spine") else (fp_zh_m if st == "chapter" else fp_zh_l)),
+        t.get("text", ""),
+    )
+    txt_sub = _prep(fp_hero_s if st in ("hero", "vertical_spine") else fp_en_l, t.get("sub", ""))
 
     band_base = None
     if st == "chapter":
@@ -79,9 +107,19 @@ def make_animated_title(t, w, h, fps, out_mov):
         sec, rem = fi / fps, dur - fi / fps
         out_k = _ease_in_out_sine(rem / fade_out_d) if rem < fade_out_d else 1.0
         ov, msk = Image.new("RGBA", (w, h), (0, 0, 0, 0)), Image.new("L", (w, h), 0)
-        if st == "vertical_spine":
+        if st == "reels_italic":
+            cy = h * t.get("y", 0.28)
+            p_in = _ease_out_cubic(sec / 0.28)
+            a_all = 255 * p_in * out_k
+            shear = t.get("shear", 0.175)
+            if txt_kicker:
+                _draw_tracked(ov, msk, txt_kicker, fn_reels_top, w / 2, cy - w * 0.068 + 8 * (1 - p_in), 0.03, a_all, shadow_a=195, color=(255, 255, 255))
+            _draw_tracked(ov, msk, txt_main, fn_reels_main, w / 2, cy + 8 * (1 - p_in), 0.02, a_all, shadow_a=200, color=(248, 243, 152))
+            ov = _shear_rgba(ov, shear)
+            msk = _shear_rgba(msk, shear)
+        elif st == "vertical_spine":
             vx, vy = w - 138, 360 + 165
-            for idx, ch in enumerate(t["text"]):
+            for idx, ch in enumerate(txt_main):
                 dly = idx * 0.12
                 p_d = _ease_out_cubic((sec - dly) / 0.85)
                 a_d = 250 * _ease_out_cubic((sec - dly) / 0.65) * out_k
@@ -92,35 +130,35 @@ def make_animated_title(t, w, h, fps, out_mov):
                     [vx - 1, int(vy + 408), vx + 1, int(vy + 408 + 60 * p_ln)],
                     fill=(255, 255, 255, int(170 * p_ln * out_k)),
                 )
-            if t.get("sub"):
+            if txt_sub:
                 p_s = _ease_out_cubic((sec - 0.72) / 0.80)
                 a_s = 220 * _ease_out_cubic((sec - 0.72) / 0.65) * out_k
-                _draw_tracked(ov, msk, t["sub"].upper(), fn_hero_s, vx, vy + 488 - 6.0 * (1 - p_s), 0.22, a_s, shadow_a=115)
+                _draw_tracked(ov, msk, txt_sub.upper(), fn_hero_s, vx, vy + 488 - 6.0 * (1 - p_s), 0.22, a_s, shadow_a=115)
         elif st == "hero":
             p1 = _ease_out_cubic(sec / 1.35)
             _draw_tracked(
-                ov, msk, t["text"], fn_hero_n, w / 2, h * 0.412 + 14 * (1 - p1), 0.24 + 0.06 * p1,
+                ov, msk, txt_main, fn_hero_n, w / 2, h * 0.412 + 14 * (1 - p1), 0.24 + 0.06 * p1,
                 255 * _ease_out_cubic(sec / 0.85) * out_k, shadow_a=138,
             )
-            if t.get("sub"):
+            if txt_sub:
                 p2 = _ease_out_cubic((sec - 0.32) / 1.25)
                 _draw_tracked(
-                    ov, msk, t["sub"].upper(), fn_hero_s, w / 2, h * 0.518 + 10 * (1 - p2), 0.78 + 0.12 * p2,
+                    ov, msk, txt_sub.upper(), fn_hero_s, w / 2, h * 0.518 + 10 * (1 - p2), 0.78 + 0.12 * p2,
                     232 * _ease_out_cubic((sec - 0.32) / 0.75) * out_k, shadow_a=115,
                 )
         elif st == "chapter":
             cy = h * 0.455
             pk, pm, ps = _ease_out_cubic(sec / 0.75), _ease_out_cubic((sec - 0.10) / 0.95), _ease_out_cubic((sec - 0.22) / 0.95)
-            if t.get("kicker"):
-                _draw_tracked(ov, msk, t["kicker"], fn_zh_k, w / 2, cy - 94 + 8 * (1 - pk), 0.44 + 0.04 * pk, 235 * pk * out_k)
-            _draw_tracked(ov, msk, t["text"], fn_zh_m, w / 2, cy - 20 + 12 * (1 - pm), 0.22 + 0.06 * pm, 255 * pm * out_k)
-            if t.get("sub"):
-                _draw_tracked(ov, msk, t["sub"], fn_en_l, w / 2, cy + 108 + 8 * (1 - ps), 0.34 + 0.04 * ps, 238 * ps * out_k)
+            if txt_kicker:
+                _draw_tracked(ov, msk, txt_kicker, fn_zh_k, w / 2, cy - 94 + 8 * (1 - pk), 0.44 + 0.04 * pk, 235 * pk * out_k)
+            _draw_tracked(ov, msk, txt_main, fn_zh_m, w / 2, cy - 20 + 12 * (1 - pm), 0.22 + 0.06 * pm, 255 * pm * out_k)
+            if txt_sub:
+                _draw_tracked(ov, msk, txt_sub, fn_en_l, w / 2, cy + 108 + 8 * (1 - ps), 0.34 + 0.04 * ps, 238 * ps * out_k)
         else:
             cy = h * 0.475
             p = _ease_out_cubic(sec / 1.25)
             _draw_tracked(
-                ov, msk, t["text"], fn_zh_l, w / 2, cy + 10 * (1 - p), 0.21 + 0.05 * p,
+                ov, msk, txt_main, fn_zh_l, w / 2, cy + 10 * (1 - p), 0.21 + 0.05 * p,
                 255 * _ease_out_cubic(sec / 0.90) * out_k,
             )
         shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -169,43 +207,62 @@ TITLE_STYLES = {
         "lines": [(0.03, 0.35, "SourceHanSerifTW-Medium.otf", 215)],
         "gap": 0,
     },
+    "reels_italic": {
+        "y": 0.28,
+        "shear": 0.175,
+        "colors": [(255, 255, 255), (248, 243, 152)],
+        "lines": [
+            (0.052, 0.03, "TTZhiHeiF-W4.ttf", 255),
+            (0.078, 0.02, "TTZhiHeiF-W4.ttf", 255),
+        ],
+        "gap": 0.015,
+    },
 }
 
 
 def make_title(t, w, h, out):
-    """字卡畫成透明 PNG：寬字距、柔和陰影。t = {"style", "text", "sub"?, "kicker"?}。"""
+    """字卡畫成透明 PNG：寬字距、柔和陰影。t = {"style", "text", "sub"?, "kicker"?, "font"?}。"""
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
-    st = TITLE_STYLES[t.get("style", "line")]
+    style_name = t.get("style", "line")
+    st = TITLE_STYLES[style_name]
     texts = {
         "hero": [t["text"], t.get("sub")],
         "chapter": [t.get("kicker"), t["text"], t.get("sub")],
         "line": [t["text"], t.get("sub")],
         "stamp": [t["text"]],
-    }[t.get("style", "line")]
+        "reels_italic": [t.get("kicker"), t["text"]],
+    }[style_name]
+    colors = st.get("colors", [(255, 255, 255)] * len(st["lines"]))
     rows = []
-    for (size, track, font, alpha), s in zip(st["lines"], texts):
+    for (size, track, font, alpha), s, col in zip(st["lines"], texts, colors):
         if not s:
             continue
-        fpath = find_font(font)
+        fpath = find_font(t.get("font") or font)
+        s = map_text_for_font(fpath, s)
         check_glyphs(fpath, s)
         f = ImageFont.truetype(fpath, int(size * w))
         adv = [f.getlength(ch) for ch in s]
         sp = size * w * track
-        rows.append((s, f, adv, sp, sum(adv) + sp * (len(s) - 1), int(size * w), alpha))
+        rows.append((s, f, adv, sp, sum(adv) + sp * (len(s) - 1), int(size * w), alpha, col))
     total = sum(r[5] for r in rows) + st["gap"] * w * (len(rows) - 1)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     mask = Image.new("L", (w, h), 0)
-    y = st["y"] * h - total / 2
-    for s, f, adv, sp, width, px, alpha in rows:
+    y = t.get("y", st["y"]) * h - total / 2
+    for s, f, adv, sp, width, px, alpha, col in rows:
         x = st["x"] * w if "x" in st else (w - width) / 2
         for ch, a_ in zip(s, adv):
-            ImageDraw.Draw(img).text((x, y), ch, font=f, fill=(255, 255, 255, alpha))
-            ImageDraw.Draw(mask).text((x, y), ch, font=f, fill=150)
+            ImageDraw.Draw(img).text((x, y), ch, font=f, fill=(*col, alpha))
+            ImageDraw.Draw(mask).text((x, y), ch, font=f, fill=190 if style_name == "reels_italic" else 150)
             x += a_ + sp
         y += px + st["gap"] * w
+    shear = t.get("shear", st.get("shear", 0))
+    if shear:
+        img = _shear_rgba(img, shear)
+        mask = _shear_rgba(mask, shear)
     shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    shadow.putalpha(mask.filter(ImageFilter.GaussianBlur(w * 0.012)))
-    if t.get("style") in ("chapter", "line"):  # 字後面墊一條柔和的暗帶，畫面再亂也讀得到
+    blur_r = max(3, int(w * 0.005)) if style_name == "reels_italic" else w * 0.012
+    shadow.putalpha(mask.filter(ImageFilter.GaussianBlur(blur_r)))
+    if style_name in ("chapter", "line"):  # 字後面墊一條柔和的暗帶，畫面再亂也讀得到
         band = Image.new("L", (w, h), 0)
         cy = st["y"] * h
         ImageDraw.Draw(band).rectangle([0, cy - total * 0.9, w, cy + total * 0.9], fill=150)

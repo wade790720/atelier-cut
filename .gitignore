@@ -49,6 +49,7 @@ references/components/*/work/review_sheet.jpg
 !references/components/index.html
 
 # --- Generated Knowledge Caches & Preview Images (Keep README & Indexes Tracked) ---
+knowledge/data/
 knowledge/metrics/
 knowledge/*.jpg
 knowledge/*.json

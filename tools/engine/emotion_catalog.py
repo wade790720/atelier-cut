@@ -9,7 +9,7 @@ _TOOLS = str(Path(__file__).resolve().parents[1])
 for _p in (_ENGINE, _TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from measure_media import K,REF,WORK,read,write,scan,measure
+from measure_media import K,K_DOCS,REF,WORK,read,write,scan,measure
 from build_knowledge import build
 from emotion import compile_graph
 
@@ -53,7 +53,7 @@ def publish(media):
     for n,c in enumerate(c for c in cards.values() if c['mode']=='sampled'):
         source=c['source']
         i=next(i for i,name in enumerate(['學習影片01','學習影片02','何仙姑','死神科普']) if name in source)
-        image='first.jpg' if not i else f'frames{i}.jpg'
+        image='data/first.jpg' if not i else f'data/frames{i}.jpg'
         rows.append(f'- [{c["name"]}]({image}) ｜ 約 {c["seconds"]} 秒 ｜ [來源](../references/{quote(source[:-3])}.mp4)')
     rows+=['','## 技法變體與來源','', '可直接點選每支示範及筆記。鏡長取自教學影片本身，不能直接當作示範效果的長度。','']
     for id,c in cards.items():
@@ -77,12 +77,12 @@ def publish(media):
             t=s.get('speech_hint')
             link=f'[{t[0]:.2f}–{t[1]:.2f} s]({path}#t={t[0]},{t[1]}) ' if t else ''
             steps.append(f'{i}. {link}{s["text"]}')
-    (K/'步驟對照.md').write_text('\n'.join(steps),encoding='utf8')
+    (K_DOCS/'步驟對照.md').write_text('\n'.join(steps),encoding='utf8')
     rows.insert(2,'[逐支步驟與旁白時間碼](步驟對照.md) ｜ [執行與驗證說明](README.md)\n')
     rows+=['','## 其他研究與教學','']
     for source in sorted({c['source'] for c in cards.values() if c['mode']=='evidence'}):
         rows+=['- ['+Path(source).stem+'](../references/'+quote(source)+') ｜ '+'、'.join(c['name'] for c in cards.values() if c['source']==source)]
-    (K/'索引.md').write_text('\n'.join(rows),encoding='utf8')
+    (K_DOCS/'索引.md').write_text('\n'.join(rows),encoding='utf8')
     counts=dict(files=len(sources),media=len(media),timelines=len(timelines),steps=sum(len(c.get('steps',[])) for c in cards.values()),
         atoms=len(read(K/'atoms.json')),operators=len(read(K/'operators.json')),edges=len(edges),formulas=len(recipes),
         types=Counter(c['mode'] for c in cards.values()))

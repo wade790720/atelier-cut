@@ -3,13 +3,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from .audio import cmd_cut, cmd_stems, cmd_transcribe, cue_chain, keep_segments, loudness_gain, music_chain, srt_time
+from .audio import cmd_beats, cmd_cut, cmd_stems, cmd_transcribe, cue_chain, keep_segments, loudness_gain, music_chain, srt_time
 from .common import ROOT
 from .components import COMPONENTS, cmd_components, expand
 from .nle import cmd_fcpxml, cmd_jianying, cover_scale
 from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_recipes, cmd_retro, cmd_review
 from .render import cmd_export, cmd_render, focus_place, match_filter
-from .workspace import cmd_analyze, cmd_catalog, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand
+from .workspace import cmd_analyze, cmd_catalog, cmd_clean, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand
 
 CLI_DOC = """Atelier Cut 剪輯工具。用法：python tools/studio.py <指令> -h
 
@@ -33,6 +33,8 @@ export     依 S/L 規格輸出成片，可燒字幕、疊配樂、微動態字�
 catalog    重建 library/catalog.json 素材索引
 components 列出剪輯元件並重建元件庫預覽頁 references/components/index.html
 stems      Demucs 分離音軌（人聲 / 鼓 / 貝斯 / 其他）→ <歌名>_stems/
+beats      偵測配樂 BPM 與強拍／章節重音落點（卡點參考）
+clean      清理專案 work/ 可重建中繼檔（保留 raw/、out/、edit.json）
 
 輸入檔在專案的 raw/ 裡時，產出自動寫到同專案的 work/（raw/ 唯讀）。
 """
@@ -58,6 +60,8 @@ COMMANDS = {
     "catalog": cmd_catalog,
     "components": cmd_components,
     "stems": cmd_stems,
+    "beats": cmd_beats,
+    "clean": cmd_clean,
 }
 
 
@@ -161,6 +165,16 @@ def main(argv=None):
     s.add_argument("--out", help="輸出資料夾，預設同專案 work/")
     s.add_argument("--model", default="htdemucs", help="htdemucs = 4 軌；htdemucs_6s = 6 軌（多吉他、鋼琴）")
     s.add_argument("--two", choices=["vocals", "drums", "bass"], help="只分兩軌，例如 --two vocals → 人聲 + 去人聲伴奏")
+
+    s = sub.add_parser("beats", help="偵測配樂 BPM 與強拍／重音落點，供章節轉場卡點參考")
+    s.add_argument("input", help="音檔或影片路徑")
+    s.add_argument("--min-gap", type=float, default=0.45, help="相鄰拍點最小間隔秒數（預設 0.45）")
+    s.add_argument("--accents", type=int, default=12, help="輸出前 N 個主要重音落點（預設 12）")
+    s.add_argument("--out", help="選填：將完整節拍 JSON 存檔")
+
+    s = sub.add_parser("clean", help="清理專案 work/ 可重建中繼檔（保留 raw/、out/、edit.json）")
+    s.add_argument("project", help="專案資料夾路徑（如 projects/261218-S01-2026Recap）")
+    s.add_argument("--dry-run", action="store_true", help="僅預覽要刪除的項目與空間，不實際刪除")
 
     a = p.parse_args(argv)
     COMMANDS[a.cmd](a)

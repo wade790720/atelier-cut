@@ -241,3 +241,79 @@ def cmd_stems(a):
     tmp.rmdir()
     for f in sorted(dest.glob("*.wav")):
         print(f"{f}（{duration(f):.1f}s）")
+
+
+def detect_beats(src, min_gap=0.45, top_accents=12, sr=16000, hop=320):
+    """偵測音檔節拍（BPM）、強拍時間點與段落能量轉折點（純 FFmpeg + NumPy，零額外重套件）。"""
+    import numpy as np
+
+    src = Path(src).resolve()
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(src), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+        capture_output=True, check=True,
+    )
+    y = np.frombuffer(proc.stdout, dtype=np.float32)
+    dur = len(y) / sr
+    if len(y) < hop * 4:
+        return {"source": str(src), "duration_s": round(dur, 2), "bpm": 0.0, "beats": [], "accents": []}
+
+    n_frames = len(y) // hop
+    frames = y[: n_frames * hop].reshape(n_frames, hop)
+    rms = np.sqrt(np.mean(frames ** 2, axis=1) + 1e-12)
+    onset = np.maximum(0.0, np.diff(rms, prepend=rms[0]))
+    hop_s = hop / sr
+
+    # Local-maximum peak picking on onset envelope
+    thr = float(np.mean(onset) + 1.2 * np.std(onset))
+    min_dist = max(1, int(round(min_gap / hop_s)))
+    beats = []
+    last_i = -min_dist
+    for i in range(1, len(onset) - 1):
+        if onset[i] > thr and onset[i] >= onset[i - 1] and onset[i] >= onset[i + 1]:
+            if i - last_i >= min_dist:
+                beats.append((round(i * hop_s, 3), float(onset[i])))
+                last_i = i
+            elif beats and onset[i] > beats[-1][1]:
+                beats[-1] = (round(i * hop_s, 3), float(onset[i]))
+                last_i = i
+
+    # Estimate BPM via onset autocorrelation in [65, 175] BPM
+    bpm = 0.0
+    o0 = onset - np.mean(onset)
+    if float(np.dot(o0, o0)) > 1e-9:
+        ac = np.correlate(o0, o0, mode="full")[len(o0) - 1 :]
+        lo = max(1, int(round((60.0 / 175.0) / hop_s)))
+        hi = min(len(ac) - 1, int(round((60.0 / 65.0) / hop_s)))
+        if hi > lo:
+            lag = lo + int(np.argmax(ac[lo : hi + 1]))
+            bpm = round(60.0 / (lag * hop_s), 1)
+
+    # Top energy accents (good candidates for chapter transitions / beat drops)
+    ranked = sorted(beats, key=lambda x: x[1], reverse=True)
+    accents = []
+    for t, strength in ranked:
+        if all(abs(t - a) >= 3.0 for a in accents):
+            accents.append(t)
+        if len(accents) >= top_accents:
+            break
+    accents.sort()
+
+    return {
+        "source": str(src),
+        "duration_s": round(dur, 2),
+        "bpm": bpm,
+        "beat_count": len(beats),
+        "accents": accents,
+        "beats": [t for t, _ in beats],
+    }
+
+
+def cmd_beats(a):
+    res = detect_beats(a.input, min_gap=a.min_gap, top_accents=a.accents)
+    if a.out:
+        out = Path(a.out).resolve()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"已寫出節拍分析：{out}")
+    print(f"音長 {res['duration_s']}s｜估計 BPM：{res['bpm']}｜偵測拍點：{res['beat_count']} 個")
+    print("建議重音落點（章節轉場／卡點參考）：", ", ".join(f"{t:.2f}s" for t in res["accents"]))

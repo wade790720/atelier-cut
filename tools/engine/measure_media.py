@@ -12,7 +12,8 @@ if _TOOLS not in sys.path:
 from studio import ROOT, IMAGE
 
 REF = ROOT/'references'
-K = ROOT/'knowledge'
+K_DOCS = ROOT/'knowledge'
+K = K_DOCS/'data'
 PROJECT = ROOT/'projects/261218-S01-2026Recap'
 WORK = ROOT/'experiments/recap/work'
 

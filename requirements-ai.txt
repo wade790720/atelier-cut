@@ -1,0 +1,15 @@
+# Optional AI / media download dependencies (install as needed)
+-r requirements.txt
+
+# Speech-to-text subtitles (studio.py transcribe)
+faster-whisper>=1.0.0
+
+# Music stem separation (studio.py stems)
+demucs>=4.0.1
+
+# Reference video downloading (studio.py grab)
+yt-dlp>=2024.8.0
+
+# Local CLIP semantic embeddings (studio.py understand --clip)
+onnxruntime>=1.17.0
+tokenizers>=0.19.0

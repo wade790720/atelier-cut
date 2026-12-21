@@ -42,6 +42,7 @@
 - `python tools/studio.py understand projects/<專案> [--vision] [--clip]` — 通用素材理解，產出 `work/perception/shots.json` 與 `shots.md`（含動作高光、音訊、調色建議、可選 VLM 視線/情緒/個資標註與 CLIP 向量）
 - `python tools/studio.py learn <參考影片>` — 拆解小紅書／YouTube／本地參考片（附檔寫入 `_meta/`）
 - `python tools/studio.py contact <影片...>` — 產出選段縮圖表
+- `python tools/studio.py recipes projects/<專案>/work/edit.json` — 情緒配方檢查（只讀）：已成立、可以加、缺什麼條件與參考片出處；render 前先看一次，當提案素材，不當必填清單
 - `python tools/studio.py render projects/<專案>/work/edit.json` — 自動 `lint` → 接片（強制 `BT.709/tv` + `scene_grade`）→ 輸出（微動態字卡 + 3D Foley J-Cut + `loudnorm`）→ 自動 `review`
 - `python tools/studio.py fcpxml projects/<專案>/work/edit.json` — 匯出 FCPXML 1.9 時間軸，1 鍵進 **DaVinci Resolve** 精雕
 - `python tools/studio.py jianying projects/<專案>/work/edit.json` — 匯出剪映草稿

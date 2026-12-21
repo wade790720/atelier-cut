@@ -90,6 +90,32 @@ def cmd_lint(a):
     return found
 
 
+def recipe_rows(edit):
+    """情緒配方檢查。知識庫沒建或缺套件時回傳原因，不擋 render。"""
+    try:
+        from engine.emotion import report
+        return report(edit), None
+    except (ImportError, FileNotFoundError) as err:
+        return [], f"沒檢查（{err}）。先跑 python -X utf8 tools/engine/emotion_catalog.py 建立知識庫"
+
+
+def recipe_md(rows, why):
+    if why:
+        return [f"- {why}"]
+    live = [r for r in rows if r[2] != "只供提案"]
+    return [
+        "條件成立只代表結構符合，不代表觀眾真的有感覺。參考片是配方的出處，不是這支片用過的紀錄。", "",
+        "| 配方 | 想要的效果 | 狀態 | 位置或缺的條件 | 參考片 |", "| --- | --- | --- | --- | --- |",
+        *[f"| `{i}` | {goal} | {status} | {detail} | {'、'.join(refs) or '無'} |" for i, goal, status, detail, refs in live], "",
+        "- 只供提案、工具還不能檢查：" + "、".join(f"`{r[0]}`（{r[1]}）" for r in rows if r[2] == "只供提案"),
+    ]
+
+
+def cmd_recipes(a):
+    """列出這份剪輯成立、可以加、還沒成立的情緒配方。只讀，不改 edit.json。"""
+    print("\n".join(recipe_md(*recipe_rows(Path(a.edit).resolve()))))
+
+
 def cmd_contact(a):
     """每支素材依 --step 秒抽一格、標上秒數，排成縮圖表。挑片段時先看這張，選動作發生的那一刻。"""
     from PIL import Image, ImageDraw, ImageFont
@@ -144,6 +170,7 @@ def cmd_review(a):
     tl = timeline(e, work.parent)
     per_min = [sum(1 for _, t0, *_ in tl if m * 60 <= t0 < (m + 1) * 60) for m in range(int(total // 60) + 1)]
     found = lint(edit)
+    recipes, why = recipe_rows(edit)
     cs_info = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0",
          "-show_entries", "stream=pix_fmt,color_range,color_space", "-of", "csv=p=0", str(final)],
@@ -166,6 +193,7 @@ def cmd_review(a):
         f"- 每分鐘片段數：{per_min}（最後一格只算 {total % 60:.0f} 秒；前慢後快的話，後面的數字要比前面大）",
         f"- 片段數 {len(tl)}，平均 {total / len(tl):.1f} 秒", "",
         "## lint 提醒", "", *([f"- {rid}（{ref}）{m}" for rid, ref, m in found] or ["- 無"]), "",
+        "## 情緒配方", "", *recipe_md(recipes, why), "",
         "## 人眼檢查（看縮圖總覽後填）", "",
         "- [ ] R01 一句話說得出故事線", "- [ ] R03 開場順，沒有硬切", "- [ ] R09 色調像同一卷底片",
         "- [ ] R12 特效節制、黑邊只在頭尾", "- [ ] R15 沒有個資、猜測的文案已標明",
@@ -176,6 +204,8 @@ def cmd_review(a):
     out.write_text("\n".join(md), encoding="utf-8")
     for n, ok, v in checks:
         print(f"{'✓' if ok else '✗'} {n}：{v}")
+    print(f"情緒配方：{why}" if why else "情緒配方：" + "、".join(
+        f"{s} {n}" for s in ("已成立", "可以加", "要看一下", "未成立", "缺資料") if (n := sum(r[2] == s for r in recipes))))
     print(f"自我驗收：{out}；縮圖總覽：{sheet}")
 
 

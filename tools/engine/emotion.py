@@ -1,5 +1,8 @@
 """Compile formula cards into studio edits. Refuse unsupported or conflicting changes."""
+import copy
+import re
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 _ENGINE = str(Path(__file__).resolve().parent)
@@ -61,6 +64,17 @@ def compile_graph():
     write(K/'formulas.json',recipes)
     write(K/'relationships.json',edges)
 
+@lru_cache(maxsize=None)
+def has_audio(path):
+    return any(s['codec_type']=='audio' for s in studio.probe(path)['streams'])
+
+def clip_audible(c,project):
+    if 'src' not in c or (c.get('mute') and 'amb' not in c):return False
+    path=studio.resolve(c['src'],project)
+    if path.suffix.lower() in studio.IMAGE:return False
+    assert path.exists(), f'找不到素材：{path}'
+    return has_audio(path)
+
 def compose(e,r,i,events,project=None):
     c=e['clips'][i]
     start=sum((k['out']-k['in'])/k.get('speed',1) for k in e['clips'][:i])
@@ -70,8 +84,7 @@ def compose(e,r,i,events,project=None):
     def require(ok):
         if not ok: raise ValueError(r['id']+' '+r['requires'])
     def audible():
-        return (not c.get('mute') or 'amb' in c) and any(s['codec_type']=='audio' for s in
-                studio.probe(studio.resolve(c['src'],project or studio.ROOT/'experiments/recap'))['streams'])
+        return clip_audible(c,project or studio.ROOT/'experiments/recap')
     if a=='lead':
         require(i==0 and audible() and duration>r['lead'] and all(m['at']>=r['lead'] for m in cues))
         c.setdefault('use',{})['sound_first']={'lead':r['lead']}
@@ -81,7 +94,7 @@ def compose(e,r,i,events,project=None):
     elif a=='accelerate':
         group=e['clips'][i:i+r['count']]
         ds=[(k['out']-k['in'])/k.get('speed',1) for k in group]
-        require(len({k['src'] for k in group})==r['count'] and all(x>y for x,y in zip(ds,ds[1:])))
+        require(len({k.get('src') for k in group}-{None})==r['count'] and all(x>y for x,y in zip(ds,ds[1:])))
     elif a=='duck':
         b=r['patch']['use']['brake']
         t=start-b['dur']
@@ -107,6 +120,72 @@ def compose(e,r,i,events,project=None):
     else: raise ValueError('僅供提案 '+r['id'])
     return dict(formula=r['id'],clip=i,start_frame=round(start*e.get('fps',30)),why=r['goal'],techniques=r['techniques'])
 
+def lineage(r,cards):
+    """配方引用的卡片 → 背後的參考片；守則再往下讀它的出處。"""
+    names=[]
+    for id in r['techniques']:
+        c=cards[id]
+        found=re.findall(r'(?:editing|music)/[^`]+?\.md',c['body']) if c['mode']=='rule' else [c['source']]
+        names+=[Path(p).stem for p in found if p.endswith('.md') and Path(p).stem!='_技法總覽']
+    return list(dict.fromkeys(names))
+
+def assess(e,recipes,project,peaks):
+    """逐一判斷配方在這份（已展開的）剪輯裡的狀態。只讀，不改剪輯。回傳 [(配方, 狀態, 位置)]。"""
+    clips,cues=e['clips'],e.get('music_cues',[])
+    starts,t=[],0
+    for c in clips:
+        starts.append(t)
+        t+=(c['out']-c['in'])/c.get('speed',1)
+    def fits(r):
+        hits=[]
+        for i in range(len(clips)):
+            try:compose(copy.deepcopy(e),r,i,{},project)
+            except ValueError:continue
+            hits.append(i)
+        return hits
+    def used(a):
+        if a=='lead':
+            lead=clips[0].get('vfade_in',0)
+            return [0] if lead and clip_audible(clips[0],project) and all(m['at']>=lead for m in cues) else []
+        if a=='tail':
+            return [len(clips)-1] if cues and clips[-1].get('fade_out') and all(m.get('fade_out') for m in cues) else []
+        return [i for i,s in enumerate(starts) if any(abs(d['end']-s)<=.1 for d in e.get('ducks') or [])
+                and any(m['at']<s<m['at']+m['out']-m['in'] for m in cues) and clip_audible(clips[i],project)]
+    def where(ids):
+        text='、'.join(f"{starts[i]:.1f}s {Path((clips[i].get('src') or 'stack')).name}" for i in ids[:3])
+        return text+(f' 等 {len(ids)} 處' if len(ids)>3 else '')
+    rows=[]
+    for r in recipes.values():
+        a=r['action']
+        if a is None:rows.append((r,'只供提案',''))
+        elif a=='protect':
+            seen={}
+            for c in clips:
+                name=Path(c.get('src','')).name
+                if name in peaks:seen[name]=seen.get(name,False) or c['in']<peaks[name]<c['out']
+            lost=[n for n,ok in seen.items() if not ok]
+            if not seen:rows.append((r,'缺資料','先跑 understand 才有動作高光'))
+            else:rows.append((r,'要看一下' if lost else '已成立',f'{len(seen)-len(lost)}/{len(seen)} 支有資料的素材保留了動作高光'
+                              +('；沒保留：'+'、'.join(lost[:3]) if lost else '')))
+        else:
+            change=a in ('lead','duck','tail')
+            now=used(a) if change else fits(r)
+            could=fits(r) if change and not now else []
+            rows.append((r,'已成立',where(now)) if now else (r,'可以加',where(could)) if could else (r,'未成立',r['requires']))
+    return rows
+
+def report(edit):
+    """讀 edit.json，回傳 [(id, 目的, 狀態, 位置或缺的條件, 參考片)]。"""
+    edit=Path(edit).resolve()
+    shots=edit.parent/'perception/shots.json'
+    cards=read(K/'techniques.json')
+    peaks={}
+    if shots.exists():
+        for s in read(shots)['shots']:
+            if s['kind']=='video':peaks[Path(s['file']).name]=s['highlight']['peak_s']
+    rows=assess(studio.load_edit(edit),read(K/'formulas.json'),edit.parent.parent,peaks)
+    return [(r['id'],r['goal'],status,detail,lineage(r,cards)) for r,status,detail in rows]
+
 def check():
     recipes=read(K/'formulas.json')
     def passes(key,second_at,sfx=(),roles=('think','feel')):
@@ -122,6 +201,17 @@ def check():
     assert passes('think_feel',5.4)
     assert not passes('think_feel',6)             # 沒對到轉折
     assert not passes('think_feel',5,roles=('feel','think'))
+    def status(**kw):
+        e=dict(type='S',clips=[dict(src='a.jpg',**{'in':0,'out':5}),dict(src='b.mov',mute=True,**{'in':2,'out':7})],
+               music_cues=[{'at':1,'in':0,'out':9,'fade_out':1}])
+        e['clips'][1].update(kw)
+        before=copy.deepcopy(e)
+        rows={r['id']:s for r,s,_ in assess(e,recipes,Path('.'),{'b.mov':3})}
+        assert e==before and len(rows)==len(recipes)
+        return rows
+    assert status()['end']=='可以加' and status(fade_out=1)['end']=='已成立'
+    assert status()['event']=='已成立' and status(**{'in':3.5})['event']=='要看一下'
+    assert status()['travel']=='只供提案' and status()['release']=='未成立'
     print('emotion check ok')
 if __name__=='__main__':
     compile_graph()

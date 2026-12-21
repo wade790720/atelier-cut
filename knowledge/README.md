@@ -27,6 +27,10 @@
 
 [事件與候選](../experiments/recap/work/events.json) · [採用理由](../experiments/recap/work/decisions.json) · [剪輯清單](../experiments/recap/work/edit.json) · [實測數據](../experiments/recap/work/validation.json)
 
+## 接進剪輯流程
+
+`python tools/studio.py recipes <edit.json>` 列出每組配方的狀態、位置和參考片，只讀不改剪輯。`review`（render 後自動跑）會把同一張表寫進 work/review.md。知識庫 JSON 不進 Git，新環境要先照下面重建一次。
+
 ## 重跑
 
 在 Atelier Cut 根目錄使用現有 Python 環境，需 av、numpy、Pillow、pypdf，以及 PATH 中的 ffmpeg 和 ffprobe。重跑會更新知識庫與索引。

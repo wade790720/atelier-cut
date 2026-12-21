@@ -7,7 +7,7 @@ from .audio import cmd_cut, cmd_stems, cmd_transcribe, cue_chain, keep_segments,
 from .common import ROOT
 from .components import COMPONENTS, cmd_components, expand
 from .nle import cmd_fcpxml, cmd_jianying, cover_scale
-from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_retro, cmd_review
+from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_recipes, cmd_retro, cmd_review
 from .render import cmd_export, cmd_render, focus_place, match_filter
 from .workspace import cmd_analyze, cmd_catalog, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand
 
@@ -23,6 +23,7 @@ cut        偵測靜音、剪掉氣口 → rough_cut.mp4 + _cuts.json
 analyze    鏡頭切換統計（平均鏡長、每分鐘剪接數）
 render     依 work/edit.json 剪輯清單接片 → out/final.mp4（前後自動跑 lint、review）
 lint       依 references/剪輯守則.md 檢查 edit.json，render 前自動跑
+recipes    情緒配方檢查：哪些已成立、可以加、缺什麼，並列出參考片出處（只讀）
 contact    素材縮圖表：每支影片依間隔抽格並標秒數，挑入點用 → work/contact/
 review     成片自我驗收：縮圖總覽、音量、節奏、BT.709 檢查 → work/review.md
 retro      專案復盤（提案確認制）：產生 work/復盤.md，含客觀評分與待確認升級提案
@@ -50,6 +51,7 @@ COMMANDS = {
     "fcpxml": cmd_fcpxml,
     "jianying": cmd_jianying,
     "lint": cmd_lint,
+    "recipes": cmd_recipes,
     "contact": cmd_contact,
     "review": cmd_review,
     "retro": cmd_retro,
@@ -134,6 +136,9 @@ def main(argv=None):
     s.add_argument("--drafts", help="剪映草稿資料夾，預設從剪映設定讀取")
 
     s = sub.add_parser("lint")
+    s.add_argument("edit", help="專案的 work/edit.json")
+
+    s = sub.add_parser("recipes", help="情緒配方檢查（只讀，不改 edit.json）")
     s.add_argument("edit", help="專案的 work/edit.json")
 
     s = sub.add_parser("contact")

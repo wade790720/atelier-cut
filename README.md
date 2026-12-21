@@ -94,6 +94,7 @@ atelier-cut/
 | `python tools/studio.py transcribe <檔案>` | faster-whisper 轉錄 → 繁體 `.srt` / `.json` / `.txt` |
 | `python tools/studio.py analyze <檔案>` | 統計鏡頭切換節奏與平均鏡長 |
 | `python tools/studio.py lint projects/<專案>/work/edit.json` | 依 `references/剪輯守則.md` 檢查 `edit.json` |
+| `python tools/studio.py recipes projects/<專案>/work/edit.json` | 情緒配方檢查：已成立、可以加、缺什麼條件，並列出參考片出處（只讀，`review` 會自動附上） |
 | `python tools/studio.py render projects/<專案>/work/edit.json` | 自動 `lint` → 接片（BT.709 + `scene_grade`）→ 輸出成片 → 自動 `review` |
 | `python tools/studio.py export <檔案> S\|L --srt ... --music ... --lut ...` | 獨立輸出成片：燒字幕、配樂、調色、微動態字卡與響度校正 |
 | `python tools/studio.py fcpxml projects/<專案>/work/edit.json` | 匯出 FCPXML 1.9 時間軸，一鍵進 **DaVinci Resolve** 精雕 |

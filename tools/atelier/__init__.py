@@ -43,7 +43,7 @@ from .common import (
 )
 from .components import COMPONENTS, cmd_components, expand, load_edit
 from .nle import JY_TEXT, cmd_fcpxml, cmd_jianying, cover_scale, jianying_draft_root
-from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_retro, cmd_review, lint, timeline
+from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_recipes, cmd_retro, cmd_review, lint, timeline
 from .render import clip_inputs, cmd_export, cmd_render, color_stats, export_edit, focus_place, match_filter
 from .titles import TITLE_STYLES, make_animated_title, make_title, remotion_render
 from .workspace import cmd_analyze, cmd_catalog, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand

@@ -27,6 +27,9 @@ from .qa import cmd_lint, cmd_review
 from .titles import make_animated_title, make_title, remotion_render
 
 
+GLUE = ",acompressor=threshold=-18dB:ratio=2.2:attack=25:release=250:makeup=1"  # 多首配樂壓成同一個空間
+
+
 def color_stats(f, t):
     """單格的平均亮度、飽和度、色偏（8-bit YUV）。"""
     loop = ["-loop", "1"] if f.suffix.lower() in IMAGE else []
@@ -178,7 +181,7 @@ def cmd_export(a):
             n += 1
         fc.append(
             "".join(f"[mc{i}]" for i in range(len(cues))) + f"amix=inputs={len(cues)}:normalize=0,"
-            f"apad,atrim=0:{total:.3f}{duck}[m];[0:a]asplit[vo][sc];"
+            f"apad,atrim=0:{total:.3f}{duck}{GLUE if getattr(a, 'music_glue', False) else ''}[m];[0:a]asplit[vo][sc];"
             f"[m][sc]sidechaincompress=threshold=0.1:ratio=6:attack=20:release=500[md];"
             f"[vo][md]amix=inputs=2:duration=first:normalize=0[a0]"
         )
@@ -257,7 +260,9 @@ def export_edit(e, project, tmp, edit):
             lut=e.get("lut"), lut_strength=e.get("lut_strength", 0.7),
             grain=e.get("grain", 0), titles=e.get("titles"), letterbox=e.get("letterbox"),
             film_burns=e.get("film_burns"),
-            music_cues=[leveled(c, project) for c in e.get("music_cues", [])],
+            music_cues=[{**leveled(c, project), "reverb": c.get("reverb", e.get("music_glue", False))}
+                        for c in e.get("music_cues", [])],
+            music_glue=e.get("music_glue", False),
             sfx=[amb_sfx(s, project) for s in e.get("sfx", [])],
             version=e.get("version"), ducks=e.get("ducks"), overlays=e.get("overlays"),
         ))

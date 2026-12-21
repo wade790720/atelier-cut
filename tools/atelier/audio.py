@@ -157,6 +157,7 @@ def cue_chain(cue, label, src):
     fi, fo = cue.get("fade_in", 1.5), cue.get("fade_out", 2)
     return (
         f"{src}atrim={cue['in']}:{cue['out']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
+        f"{'aecho=0.88:0.88:45|90:0.12|0.08,' if cue.get('reverb') else ''}"
         f"volume={cue.get('db', -6)}dB,afade=t=in:st=0:d={fi},afade=t=out:st={d - fo:.3f}:d={fo},"
         f"adelay={int(cue['at'] * 1000)}:all=1{label}"
     )
@@ -194,9 +195,11 @@ def normalize_loudness(f):
     if -16 <= lufs <= -14 and peak <= -1.0:
         return
     tmp = f.with_name(f.stem + "_loud" + f.suffix)
+    gain = loudness_gain(lufs, peak)
+    af = f"volume={gain}dB" if -16 <= lufs + gain <= -14 else "loudnorm=I=-15.0:TP=-1.2:LRA=11"
     run([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", f, "-c:v", "copy",
-        "-af", "loudnorm=I=-15.0:TP=-1.2:LRA=11",
+        "-af", af,
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp,
     ])
     tmp.replace(f)

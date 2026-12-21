@@ -204,5 +204,13 @@ def selftest():
     assert y["overlays"] == [{"comp": "IntroCard", "props": {"name": "阿凱"}, "start": 2.3, "end": 5.3}]
     h = expand({"type": "S", "clips": [{"src": "a", "in": 0, "out": 4, "use": {"hollow_title": {"text": "大海"}}}]})
     assert h["overlays"] == [{"comp": "HollowTitle", "props": {"text": "大海"}, "start": 0, "end": 3}]
+    j = expand({"type": "S", "clips": [{"src": "a.jpg", "in": 0, "out": 3},
+                                       {"src": "b.mov", "in": 5, "out": 9, "use": {"jcut": {"lead": 1.6}}},
+                                       {"src": "c.mov", "in": 0.5, "out": 4, "use": {"jcut": {}}}]})["sfx"]
+    assert [(s["at"], s["in"], s["out"]) for s in j] == [(1.4, 3.4, 9), (6.5, 0.0, 4)]  # c 的入點被 0 擋住，lead 縮成 0.5
+    assert j[0]["reverb"] and j[0]["fi"] == 1.6 and j[1]["fi"] == 0.5
+    assert expand({"type": "S", "clips": [{"src": "a.jpg", "in": 0, "out": 3, "use": {"jcut": {"src": "w.mov", "out": 4}}}]})["sfx"][0]["at"] == -1.2
+    assert "aecho=0.88" in cue_chain({"in": 0, "out": 9, "at": 0, "reverb": True}, "[m0]", "[1:a]")
+    assert "aecho" not in cue_chain({"in": 0, "out": 9, "at": 0}, "[m0]", "[1:a]")
     assert expand({"type": "S", "clips": [{"src": "a", "in": 0, "out": 1}]}) == {"type": "S", "clips": [{"src": "a", "in": 0, "out": 1}]}
     print("selftest ok")

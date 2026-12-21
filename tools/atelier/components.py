@@ -3,7 +3,7 @@ import html
 import json
 from pathlib import Path
 
-from .common import ROOT, SHUTTER
+from .common import IMAGE, ROOT, SHUTTER
 
 
 def _flash_beat(c, p):
@@ -22,6 +22,22 @@ def _brake(c, p):
 
 def _sound_first(c, p):
     return [{**c, "vfade_in": p.get("lead", 1.5), "afade_in": 0.3}], []  # 聲音只淡入 0.3 秒避免爆音
+
+
+def _jcut(c, p):
+    """下一段的聲音提早 lead 秒進來，濾成遠處的空間感。預設借本段原音，入點往前推 lead 秒，聲畫保持同步。"""
+    lead = p.get("lead", 1.2)
+    src = p.get("src", c["src"])
+    if "src" in p:
+        at, a_in = -lead, p.get("in", 0)
+    else:
+        assert Path(src).suffix.lower() not in IMAGE, f"jcut：{src} 是照片沒有聲音，要指定 src"
+        a_in = p.get("in", max(0.0, c["in"] - lead))
+        at = -(c["in"] - a_in)  # 入點被 0 擋住時 lead 跟著縮，聲畫才不會錯位
+    s = {"src": src, "at": at, "in": a_in, "out": p.get("out", c["out"]), "amb": p.get("amb", -28),
+         "fi": p.get("fi", max(-at, 0.3)), "fo": p.get("fo", 1.5), "hp": p.get("hp", 120), "lp": p.get("lp", 4800),
+         "reverb": True}
+    return [c], [("sfx", s)]
 
 
 def _quick_cuts(c, p):
@@ -55,6 +71,8 @@ COMPONENTS = {
               "dur=1.2 靜音秒數、db=-30 壓多低"),
     "sound_first": (_sound_first, "聲音先於畫面", "R04", "開場第一刀、換地點的第一刀；這段要有現場聲（amb）",
                     "lead=1.5 黑畫面秒數"),
+    "jcut": (_jcut, "J-Cut 聲音橋", "R04", "換章、換地點的第一刀；這段要有現場聲，或另外指定 src",
+             "lead=1.2 提早秒數、src/in/out 預設借本段原音、amb=-28、fi、fo=1.5、hp=120、lp=4800"),
     "quick_cuts": (_quick_cuts, "插幀快切", "R05", "一件事拍了很多張、要壓縮時間；放在段落尾巴，最後一張閃白收",
                    "srcs（必填，檔名或 [檔名, 入點]）、each=0.3、flash_last=true"),
     "intro_card": (_remotion("IntroCard", ["name"]), "角色出場卡（Remotion）", "R14",

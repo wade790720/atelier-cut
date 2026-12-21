@@ -70,7 +70,7 @@ FAMILIES={
 'B1':'duration cut flash repeat','B2':'phase music cut sync','B3':'position layer keyframe repeat',
 'B4':'layer position crop parallel','S1':'speed phase ramp','X1':'transition cut sequence',
 'O1':'blend layer opacity parallel','O2':'music text phase sync','P1':'subject mask layer parallel','K0':'cut duration sequence'}
-COMP={'hollow_title':'text scale blend reveal ramp','brake':'gain delay subtract','sound_first':'ambience opacity offset','flash_beat':'flash effect sync',
+COMP={'hollow_title':'text scale blend reveal ramp','brake':'gain delay subtract','sound_first':'ambience opacity offset','jcut':'ambience gain delay offset','flash_beat':'flash effect sync',
       'chapter':'scene text sequence','quote_line':'text duration parallel','intro_card':'subject text parallel',
       'quick_cuts':'duration cut repeat'}
 RULES='scene story|cut duration|opacity delay|ambience music|cut duration|speed fps|phrase music|music gain|rgb lut|aspect crop|position scale|layer duration|luma rgb|font text|privacy subject|cut gain|duration|motion scene|action cut|subject position|subject duration|scene text|ambience gain|scene ambience|phase cut|text layer'.split('|')

@@ -1,0 +1,39 @@
+{
+ "type": "S",
+ "fps": 30,
+ "clips": [
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/01_2026-01_飛往深圳/IMG_E8525.JPG",
+   "in": 0,
+   "out": 3.5
+  },
+  {
+   "src": "../../../projects/261218-S01-2026Recap/raw/09_2026-09_馬來西亞慶生_在地遊/IMG_1752.MOV",
+   "in": 3,
+   "out": 7,
+   "amb": -26,
+   "use": {
+    "jcut": {
+     "lead": 1.6
+    }
+   }
+  }
+ ],
+ "music_cues": [
+  {
+   "src": "library/music/emotional/Track in Time (Piano Version) - Dennis Kuo.mp3",
+   "at": 0,
+   "in": 0,
+   "out": 7.5,
+   "level": -24,
+   "fade_in": 1,
+   "fade_out": 1.5
+  }
+ ],
+ "music_tail": 0,
+ "lint_ignore": [
+  "L06",
+  "L01",
+  "L02"
+ ]
+}

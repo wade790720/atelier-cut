@@ -4,7 +4,8 @@ import sys
 from pathlib import Path
 
 from .audio import cmd_cut, cmd_stems, cmd_transcribe, cue_chain, keep_segments, loudness_gain, music_chain, srt_time
-from .components import cmd_components, expand
+from .common import ROOT
+from .components import COMPONENTS, cmd_components, expand
 from .nle import cmd_fcpxml, cmd_jianying, cover_scale
 from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_retro, cmd_review
 from .render import cmd_export, cmd_render, focus_place, match_filter
@@ -213,4 +214,6 @@ def selftest():
     assert "aecho=0.88" in cue_chain({"in": 0, "out": 9, "at": 0, "reverb": True}, "[m0]", "[1:a]")
     assert "aecho" not in cue_chain({"in": 0, "out": 9, "at": 0}, "[m0]", "[1:a]")
     assert expand({"type": "S", "clips": [{"src": "a", "in": 0, "out": 1}]}) == {"type": "S", "clips": [{"src": "a", "in": 0, "out": 1}]}
+    missing = [k for k in COMPONENTS if not (ROOT / "references" / "components" / k / "work" / "edit.json").exists()]
+    assert not missing, f"元件缺範例 edit.json，知識庫會無法重建：{missing}"
     print("selftest ok")

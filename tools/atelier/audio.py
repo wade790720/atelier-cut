@@ -151,13 +151,28 @@ def music_chain(db, start, tail, total, src="[1:a]"):
     )
 
 
+def spatial_eq_filter(spec):
+    """組合空間深度濾鏡：highpass / lowpass / reverb / 立體聲 pan（-1.0 左聲道 ~ +1.0 右聲道）。"""
+    parts = []
+    if spec.get("hp"):
+        parts.append(f"highpass=f={spec['hp']}")
+    if spec.get("lp"):
+        parts.append(f"lowpass=f={spec['lp']}")
+    if spec.get("reverb"):
+        parts.append("aecho=0.88:0.88:45|90:0.12|0.08")
+    if spec.get("pan"):
+        p = max(-1.0, min(1.0, spec["pan"]))
+        parts.append(f"pan=stereo|c0={min(1.0, 1.0 - p):.3f}*c0|c1={min(1.0, 1.0 + p):.3f}*c1")
+    return "".join(f"{x}," for x in parts)
+
+
 def cue_chain(cue, label, src):
-    """一首配樂放在時間軸上：取歌的 in–out，淡入淡出，延到 at 秒進場。"""
+    """一首配樂或音效放在時間軸上：取 in–out，淡入淡出，套用空間 EQ/pan/reverb，延到 at 秒進場。"""
     d = cue["out"] - cue["in"]
     fi, fo = cue.get("fade_in", 1.5), cue.get("fade_out", 2)
     return (
         f"{src}atrim={cue['in']}:{cue['out']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
-        f"{'aecho=0.88:0.88:45|90:0.12|0.08,' if cue.get('reverb') else ''}"
+        f"{spatial_eq_filter(cue)}"
         f"volume={cue.get('db', -6)}dB,afade=t=in:st=0:d={fi},afade=t=out:st={d - fo:.3f}:d={fo},"
         f"adelay={int(cue['at'] * 1000)}:all=1{label}"
     )
@@ -220,6 +235,35 @@ def amb_sfx(s, project):
     if "amb" in s:  # 借來的環境音也照目標音量自動補正
         s["db"] = round(s["amb"] - mean_volume(s["path"], s.get("in", 0), s["out"]), 1)
     return s
+
+
+def ambience_segments(ab, project, total):
+    """環境音底床 → 一或多段 sfx。dur 比素材長時循環，接縫交疊淡化；沒給 dur / out 就播到素材或影片結束。"""
+    bed = {"at": 0.0, "in": 0.0, "db": -18, "fi": 1.5, "fo": 1.8, "lp": 3200, "hp": 60,
+           **ab, "path": resolve(ab["src"], project)}
+    src_len = int(duration(bed["path"]) * 100) / 100
+    t, start = bed["at"], bed["in"]
+    end = min(total, t + (ab["dur"] if "dur" in ab else min(ab.get("out", src_len), src_len) - start))
+    if end <= t:
+        return []
+    fi, fo = bed["fi"], bed["fo"]
+    edge, cross = min(0.35, src_len / 8), min(1.0, src_len / 4)  # edge：跳過素材頭尾自帶的淡入淡出
+    if start + end - t > src_len:
+        fo = min(fo, src_len / 2 - edge)
+    segs = []
+    while True:
+        left = end - t
+        last = start + left <= src_len + 1e-6
+        d = left if last else max(src_len - edge, (start + src_len) / 2) - start
+        if not last and left - d < fo:  # 最後一段要放得下完整的淡出
+            d = left - fo
+        x = min(cross, d / 2)
+        head = min(fi, d / 2)
+        segs.append({**bed, "at": round(t, 3), "in": round(start, 3), "out": round(start + d, 3),
+                     "fi": round(head, 3), "fo": round(min(fo, d - head) if last else x, 3)})
+        if last:
+            return segs
+        t, start, fi = t + d - x, edge, x
 
 
 def cmd_stems(a):

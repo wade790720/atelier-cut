@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from .audio import amb_sfx, cue_chain, leveled, mean_volume, music_chain, normalize_loudness
+from .audio import amb_sfx, ambience_segments, cue_chain, leveled, mean_volume, music_chain, normalize_loudness, spatial_eq_filter
 from .common import (
     BT709_SCALE,
     BT709_SETPARAMS,
@@ -219,13 +219,8 @@ def cmd_export(a):
                 f"atrim={s.get('in', 0)}:{s['out']},asetpts=PTS-STARTPTS,"
                 f"afade=t=in:st=0:d={fi}:curve=qsin,afade=t=out:st={max(0.0, d - fo):.3f}:d={fo}:curve=qsin,"
             )
-        eq = "".join([
-            f"highpass=f={s['hp']}," if s.get("hp") else "",
-            f"lowpass=f={s['lp']}," if s.get("lp") else "",
-            "aecho=0.85:0.85:35|70:0.14|0.09," if s.get("reverb") else "",
-        ])
         fc.append(
-            f"[{n}:a]{cut}aresample=48000,aformat=channel_layouts=stereo,{eq}volume={s.get('db', -6)}dB,"
+            f"[{n}:a]{cut}aresample=48000,aformat=channel_layouts=stereo,{spatial_eq_filter(s)}volume={s.get('db', -6)}dB,"
             f"adelay={int(max(0.0, s['at']) * 1000)}:all=1[s{k}]"
         )
         n += 1
@@ -249,7 +244,7 @@ def cmd_export(a):
 def export_edit(e, project, tmp, edit):
     if (
         e.get("srt") or e.get("music") or e.get("music_cues") or e.get("lut") or e.get("titles")
-        or e.get("sfx") or e.get("overlays") or e.get("film_burns")
+        or e.get("sfx") or e.get("ambience") or e.get("overlays") or e.get("film_burns")
     ):
         cmd_export(SimpleNamespace(
             input=tmp, type=e["type"], out=None, font=e.get("font", "Microsoft JhengHei"),
@@ -263,7 +258,8 @@ def export_edit(e, project, tmp, edit):
             music_cues=[{**leveled(c, project), "reverb": c.get("reverb", e.get("music_glue", False))}
                         for c in e.get("music_cues", [])],
             music_glue=e.get("music_glue", False),
-            sfx=[amb_sfx(s, project) for s in e.get("sfx", [])],
+            sfx=[amb_sfx(s, project) for s in e.get("sfx", [])]
+            + [s for ab in e.get("ambience", []) for s in ambience_segments(ab, project, duration(tmp))],
             version=e.get("version"), ducks=e.get("ducks"), overlays=e.get("overlays"),
         ))
     cmd_review(SimpleNamespace(edit=edit, video=None))
@@ -273,7 +269,9 @@ def cmd_render(a):
     edit = Path(a.edit).resolve()
     project = edit.parent.parent
     e = load_edit(edit)
-    cmd_lint(SimpleNamespace(edit=edit))
+    found = cmd_lint(SimpleNamespace(edit=edit))
+    if not getattr(a, "export_only", False) and any(rid == "SCHEMA" for rid, *_ in found):
+        sys.exit("edit.json 有結構錯誤，修好再 render")
     w, h = SPEC[e["type"]]
     tmp = project / "work" / "render.mp4"
     if getattr(a, "export_only", False):

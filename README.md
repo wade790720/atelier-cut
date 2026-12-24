@@ -110,6 +110,7 @@ atelier-cut/
 | `python tools/studio.py catalog` | 重建 `library/catalog.json` 素材索引 |
 | `python tools/studio.py stems <歌曲> --out projects/<專案>/work` | Demucs 分離人聲、鼓、貝斯與其他樂器（加 `--two vocals` 只分人聲與伴奏） |
 | `python tools/studio.py beats <音檔> [--out beats.json]` | 偵測配樂 BPM 與強拍／章節重音落點，供卡點參考 |
+| `python tools/studio.py sfx <list\|init\|gen\|ai>` | 程式合成 48kHz 立體聲氛圍環境音與過場音效，`ai` 用本機 AudioLDM2 文字生音效（寫入 `library/sfx/`） |
 | `python tools/studio.py clean projects/<專案> [--dry-run]` | 清理專案 `work/` 可重建中繼檔（保留 `raw/`、`out/`、`edit.json`） |
 | `python tools/engine/build_knowledge.py` | 編譯 `references/` 筆記與時間軸至 `knowledge/data/` |
 

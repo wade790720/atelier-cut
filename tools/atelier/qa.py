@@ -104,6 +104,23 @@ def validate_edit_schema(e, project=None):
             errs.append(f"overlays[{i}] 缺少 comp / start / end")
         elif o["end"] <= o["start"]:
             errs.append(f"overlays[{i}] 時間區間無效：start={o.get('start')}, end={o.get('end')}")
+    for i, ab in enumerate(e.get("ambience", [])):
+        if not isinstance(ab, dict) or not isinstance(ab.get("src"), str):
+            errs.append(f"ambience[{i}] 缺少 src")
+            continue
+        bad = [k for k in ("at", "in", "out", "dur") if k in ab and not isinstance(ab[k], (int, float))]
+        if bad:
+            errs.append(f"ambience[{i}] 必須是數字：{', '.join(bad)}")
+            continue
+        start = ab.get("in", 0)
+        if ab.get("at", 0) < 0 or start < 0 or ab.get("dur", 1) <= 0 or ab.get("out", start + 1) <= start:
+            errs.append(f"ambience[{i}] 時間區間無效：at / in 不能是負數，dur 要大於 0，out 要大於 in")
+        if project is not None:
+            f = resolve(ab["src"], project)
+            if not f.exists():
+                errs.append(f"ambience[{i}] 找不到素材檔：{ab['src']}")
+            elif start >= duration(f):
+                errs.append(f"ambience[{i}] in={start} 超過素材長度")
     return errs
 
 

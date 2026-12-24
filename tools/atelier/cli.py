@@ -9,6 +9,7 @@ from .components import COMPONENTS, cmd_components, expand
 from .nle import cmd_fcpxml, cmd_jianying, cover_scale
 from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_recipes, cmd_retro, cmd_review
 from .render import cmd_export, cmd_render, focus_place, match_filter
+from .sfx_gen import cmd_sfx
 from .workspace import cmd_analyze, cmd_catalog, cmd_clean, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand
 
 CLI_DOC = """Atelier Cut 剪輯工具。用法：python tools/studio.py <指令> -h
@@ -34,6 +35,7 @@ catalog    重建 library/catalog.json 素材索引
 components 列出剪輯元件並重建元件庫預覽頁 references/components/index.html
 stems      Demucs 分離音軌（人聲 / 鼓 / 貝斯 / 其他）→ <歌名>_stems/
 beats      偵測配樂 BPM 與強拍／章節重音落點（卡點參考）
+sfx        程式合成氛圍環境音與過場音效（list / init / gen / ai）
 clean      清理專案 work/ 可重建中繼檔（保留 raw/、out/、edit.json）
 
 輸入檔在專案的 raw/ 裡時，產出自動寫到同專案的 work/（raw/ 唯讀）。
@@ -61,6 +63,7 @@ COMMANDS = {
     "components": cmd_components,
     "stems": cmd_stems,
     "beats": cmd_beats,
+    "sfx": cmd_sfx,
     "clean": cmd_clean,
 }
 
@@ -171,6 +174,12 @@ def main(argv=None):
     s.add_argument("--min-gap", type=float, default=0.45, help="相鄰拍點最小間隔秒數（預設 0.45）")
     s.add_argument("--accents", type=int, default=12, help="輸出前 N 個主要重音落點（預設 12）")
     s.add_argument("--out", help="選填：將完整節拍 JSON 存檔")
+
+    s = sub.add_parser("sfx", help="程式合成或本機 AI 生成氛圍環境音與寫實 Foley 音效（48kHz 立體聲 WAV）")
+    s.add_argument("action", choices=["list", "init", "gen", "ai"], help="list=列出預設 / init=生成基礎包 / gen=合成預設 / ai=AudioLDM2 文字生寫實音效")
+    s.add_argument("name", nargs="?", help="gen 時指定預設名，ai 時輸入英文音效描述 prompt")
+    s.add_argument("--dur", type=float, help="自訂秒數")
+    s.add_argument("--out", help="選填：自訂輸出 .wav 路徑")
 
     s = sub.add_parser("clean", help="清理專案 work/ 可重建中繼檔（保留 raw/、out/、edit.json）")
     s.add_argument("project", help="專案資料夾路徑（如 projects/261218-S01-2026Recap）")

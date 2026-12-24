@@ -3,7 +3,7 @@ import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .audio import amb_sfx, leveled, mean_volume
+from .audio import amb_sfx, ambience_segments, leveled, mean_volume
 from .common import IMAGE, MEDIA, SPEC, duration, resolve, run
 from .components import load_edit
 from .qa import timeline
@@ -65,6 +65,18 @@ def cmd_fcpxml(a):
             spine, "asset-clip", name=p.stem, ref=rid, lane="-1", offset=fr(cue["at"]),
             start=fr(cue["in"]), duration=fr(cd), role="music",
         )
+    lane_ends = []  # 環境音交疊的段落各放一條 lane，從 -2 往下排（-1 是配樂）
+    for s in (s for ab in e.get("ambience", []) for s in ambience_segments(ab, project, total_dur)):
+        rid, p = get_asset(s["src"])
+        n = next((i for i, end in enumerate(lane_ends) if end <= s["at"]), len(lane_ends))
+        lane_ends[n:n + 1] = [s["at"] + s["out"] - s["in"]]
+        clip = ET.SubElement(
+            spine, "asset-clip", name=p.stem, ref=rid, lane=str(-2 - n), offset=fr(s["at"]),
+            start=fr(s["in"]), duration=fr(s["out"] - s["in"]), role="effects",
+        )
+        amount = ET.SubElement(ET.SubElement(clip, "adjust-volume", amount=f"{s['db']}dB"), "param", name="amount")
+        ET.SubElement(amount, "fadeIn", type="easeIn", duration=fr(s["fi"]))
+        ET.SubElement(amount, "fadeOut", type="easeOut", duration=fr(s["fo"]))
     for ti in e.get("titles", []):
         if ti.get("style") in ("hero", "vertical_spine", "chapter"):
             ET.SubElement(
@@ -216,10 +228,10 @@ def cmd_jianying(a):
             seg.add_fade(S(1 if i == 0 else 2), S(max(2, e.get("music_tail", 0)) if last else 2))
             script.add_segment(seg, free_track("audio", "配樂", start, start + d))
             start += d - 2
-    for s in e.get("sfx", []):
-        s = amb_sfx(s, project)
+    beds = [s for ab in e.get("ambience", []) for s in ambience_segments(ab, project, total)]
+    for s in [amb_sfx(s, project) for s in e.get("sfx", [])] + beds:
         if s["path"].suffix.lower() in MEDIA - {".mp3", ".wav", ".m4a"}:
-            wav = project / "work" / "jianying_audio" / f"{s['path'].stem}_{s.get('in', 0)}.wav"
+            wav = project / "work" / "jianying_audio" / f"{s['path'].stem}_{s.get('in', 0)}_{s['out']}.wav"
             wav.parent.mkdir(exist_ok=True)
             run([
                 "ffmpeg", "-y", "-v", "error", "-ss", s.get("in", 0), "-t", s["out"] - s.get("in", 0),
@@ -230,7 +242,7 @@ def cmd_jianying(a):
         if "out" in s:
             d = s["out"] - s.get("in", 0)
             seg = jy.AudioSegment(m, tr(s["at"], d), source_timerange=tr(s.get("in", 0), d), volume=10 ** (s["db"] / 20))
-            seg.add_fade(S(s.get("fade", 0.5)), S(s.get("fade", 0.5)))
+            seg.add_fade(S(s.get("fi", s.get("fade", 0.5))), S(s.get("fo", s.get("fade", 0.5))))
             script.add_segment(seg, free_track("audio", "環境音", s["at"], s["at"] + d))
             continue
         d = min(m.duration / 1_000_000, total - s["at"])
@@ -243,4 +255,4 @@ def cmd_jianying(a):
         script.add_effect(jy.VideoSceneEffectType.电影感画幅, tr(lb["close"][0], total - lb["close"][0]), track("effect", "黑邊片尾"))
     script.save()
     print(f"剪映草稿：{root / name}（{total:.1f}s）")
-    print("沒有帶過去的：逐段調色（match_color）、LUT、顆粒。在剪映裡加濾鏡或調節即可。")
+    print("沒有帶過去的：逐段調色（match_color）、LUT、顆粒、音效的 EQ／殘響／左右聲像。在剪映裡加濾鏡或調節即可。")

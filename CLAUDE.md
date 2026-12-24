@@ -49,6 +49,7 @@
 - `python tools/studio.py retro projects/<專案>/work/edit.json` — 產出提案確認制 `work/復盤.md`
 - `python tools/studio.py stems <歌曲> --out projects/<專案>/work` — Demucs 分離人聲／鼓／貝斯／伴奏
 - `python tools/studio.py beats <音檔> [--out beats.json]` — 偵測配樂 BPM 與強拍／章節重音落點
+- `python tools/studio.py sfx <list|init|gen|ai>` — 程式合成氛圍環境音與過場音效，`ai` 用本機 AudioLDM2 文字生音效（支援 `ambience` 軌與 `lp`/`hp`/`pan` 空間音場）
 - `python tools/studio.py clean projects/<專案> [--dry-run]` — 清理 `work/` 可重建中繼檔（保留 `raw/`、`out/`、`edit.json`）
 - `python tools/studio.py selftest` — 執行核心工具單元自檢（完整測試：`python -m unittest discover -s tests -v`）
 

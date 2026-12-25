@@ -7,6 +7,7 @@
    - `profiles/*.local.md`（若無則讀 `profiles/default.example.md`）— 掌握創作者的個人品味、美學原則與禁忌清單
    - `references/剪輯守則.md` — 掌握經過驗證的底層守則
    - `references/` 內的參考片拆解筆記與教學 — 依據當下素材與情緒**靈活運用，絕不生搬硬套或過度炫技**
+   - 每支片都要留**參考片使用紀錄**：開剪前挑 3–5 個適合的技巧寫進 `edit.json` 的 `refs`，剪完標上成片秒數，沒用上的寫 `skipped` 原因。格式：`{"note": "editing/某筆記.md", "quote": "照抄筆記原文一句", "skill": "技巧", "why": "為什麼適合這支片", "at": [12.4]}`。`lint` 的 `L12` 會核對，`review` 會列成表。
 2. **任何素材都能進場**：
    - 使用者把毛片丟進 `inbox/` 或 `projects/<專案>/raw/`，可用 `python tools/studio.py ingest <資料夾>` 自動把 HEVC/HDR 轉成標準 `BT.709` SDR（原檔安全備份於 `_原檔備份_HEVC/`，絕不刪除）。
    - 使用者把小紅書／YouTube／B站參考片或教學丟進 `references/`，用 `python tools/studio.py learn <影片>` 抽縮圖（存於 `_meta/`）、量節奏與響度，寫成拆解筆記供後續吸收。
@@ -28,12 +29,12 @@
 | `tools/models/` | 本地 AI 權重（如 CLIP ONNX） | 忽略 | 只讀 |
 | `profiles/` | `default.example.md`（範本）與 `*.local.md`（個人品味） | 只追範本 | 只讀；確認後更新 |
 | `references/` | `剪輯守則.md`、拆解筆記 `.md`、參考片與 `_meta/` 附檔 | 只追 `.md` 與範例設定 | 讀＆寫筆記 |
+| `references/_private/` | 使用者自留或封存的影片，不算參考片 | 忽略 | **不讀、不搜尋、不分析、不引用**；使用者當次點名某個檔案才可開啟 |
 | `knowledge/` | 情緒引擎索引與文件（自動編譯產物統一收於 `knowledge/data/`，不進 Git） | 只追文件 | 由 `tools/engine/` 重建 |
 | `templates/project/` | 新專案模板 | 追蹤 | 改模板前先問 |
 | `inbox/` | 待分配毛片 | 忽略 | 只讀；開案時搬進 `raw/` |
 | `projects/YYMMDD-S01-主題/` | `brief.md`、`raw/`（唯讀）、`work/`、`out/` | 忽略 | `raw/` 嚴禁修改刪除 |
 | `library/` | 共用音樂、音效、LUT、字型（大檔不進 Git） | 忽略 | 只讀；新增後跑 `catalog` |
-| `experiments/` | 實驗性試剪與對照輸出 | 忽略 | 可讀寫實驗區 |
 | `archive/` | 結案歸檔與歷史實驗腳本 | 忽略 | 只讀 |
 
 ## 核心工作流與指令

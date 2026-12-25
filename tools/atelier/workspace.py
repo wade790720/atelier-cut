@@ -35,14 +35,22 @@ def cmd_grab(a):
     ])
 
 
-def cmd_analyze(a):
-    src = Path(a.input)
+def detect_cuts(src, threshold=0.2, min_gap=0.15):
+    """回傳切點秒數；min_gap 內的連續觸發（閃白、甩鏡）只算一刀。"""
     log = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", str(src), "-vf",
-         f"scale=320:-2,select='gt(scene,{a.threshold})',showinfo", "-an", "-f", "null", "-"],
+        ["ffmpeg", "-hide_banner", "-i", str(src), "-vf", f"select='gt(scene,{threshold})',showinfo", "-an", "-f", "null", "-"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     ).stderr
-    cuts = [float(x) for x in re.findall(r"pts_time:([\d.]+)", log)]
+    cuts = []
+    for t in map(float, re.findall(r"pts_time:([\d.]+)", log)):
+        if not cuts or t - cuts[-1] >= min_gap:
+            cuts.append(t)
+    return cuts
+
+
+def cmd_analyze(a):
+    src = Path(a.input)
+    cuts = detect_cuts(src, a.threshold)
     total = duration(src)
     edges = [0.0, *cuts, total]
     shots = [b - a_ for a_, b in zip(edges, edges[1:])]
@@ -120,11 +128,7 @@ def cmd_learn(a):
         "-vf", f"fps=24/{max(total, 1):.2f},scale=270:-2,tile=6x4:padding=4", "-frames:v", "1", sheet,
     ])
     lufs, peak = loudness(src)
-    log = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-i", str(src), "-vf", "select='gt(scene,0.3)',showinfo", "-f", "null", "-"],
-        capture_output=True, text=True, encoding="utf-8", errors="replace",
-    ).stderr
-    cuts = [float(x) for x in re.findall(r"pts_time:([\d.]+)", log)]
+    cuts = detect_cuts(src)
     avg_shot = total / (len(cuts) + 1)
     md = src.with_suffix(".md")
     if not md.exists():

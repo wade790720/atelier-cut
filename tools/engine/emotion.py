@@ -84,7 +84,7 @@ def compose(e,r,i,events,project=None):
     def require(ok):
         if not ok: raise ValueError(r['id']+' '+r['requires'])
     def audible():
-        return clip_audible(c,project or studio.ROOT/'experiments/recap')
+        return clip_audible(c,project or studio.ROOT)
     if a=='lead':
         require(i==0 and audible() and duration>r['lead'] and all(m['at']>=r['lead'] for m in cues))
         c.setdefault('use',{})['sound_first']={'lead':r['lead']}

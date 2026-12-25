@@ -1,11 +1,13 @@
 """Automated regression test suite for Atelier Cut core modules."""
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -16,11 +18,12 @@ from atelier.audio import ambience_segments, cue_chain, detect_beats, keep_segme
 from atelier.cli import selftest
 from atelier.common import ROOT as ATELIER_ROOT, map_text_for_font
 from atelier.nle import cmd_fcpxml
+from atelier import qa
 from atelier.qa import validate_edit_schema
 from atelier.render import cmd_render
 from atelier.sfx_gen import SFX_PRESETS, generate_sfx
 from atelier.titles import TITLE_STYLES, make_title
-from atelier.workspace import clean_project
+from atelier.workspace import clean_project, detect_cuts
 
 
 class TestAtelierCore(unittest.TestCase):
@@ -50,6 +53,27 @@ class TestAtelierCore(unittest.TestCase):
             "titles": [{"start": 0.5, "end": 2.5, "style": "reels_italic", "text": "測試"}],
         })
         self.assertEqual(errs3, [])
+
+    def test_reference_usage_record(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ref = Path(tmp) / "references"
+            (ref / "editing").mkdir(parents=True)
+            (ref / "_private").mkdir()
+            for d in ("editing", "_private"):
+                (ref / d / "a.md").write_text("音樂不要先出，先讓現場聲\n帶觀眾進場。", encoding="utf-8")
+            good = {"note": "editing/a.md", "quote": "先讓現場聲帶觀眾進場", "skill": "聲音先行", "why": "開場有海浪", "at": 1.5}
+            skipped = {**{k: v for k, v in good.items() if k != "at"}, "skipped": "開場沒有現場聲"}
+            bad = {
+                "找不到筆記": {"note": "editing/b.md"}, "quote": {"quote": "筆記裡沒有的一句話"},
+                "why": {"why": ""}, "片長": {"at": [1, 99]}, "還沒標": {"at": []},
+            }
+            with mock.patch.object(qa, "ROOT", Path(tmp)):
+                self.assertEqual([r[-1] for r in qa.ref_rows({"refs": [good, skipped]}, 10)], ["", ""])
+                for word, change in bad.items():
+                    self.assertIn(word, qa.ref_rows({"refs": [{**good, **change}]}, 10)[0][-1])
+                for note in ("_private/a.md", "../outside.md"):
+                    self.assertIn("找不到筆記", qa.ref_rows({"refs": [{**good, "note": note}]}, 10)[0][-1])
+        self.assertTrue(qa._l12({}, []))
 
     def test_smart_cmap_mapping_and_reels_italic_render(self):
         self.assertIn("reels_italic", TITLE_STYLES)
@@ -173,6 +197,32 @@ class TestAtelierCore(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 cmd_render(SimpleNamespace(edit=edit))
             self.assertFalse((proj / "work" / "render.mp4").exists())
+
+
+    def test_private_folder_is_not_indexed(self):
+        import engine.build_knowledge as kb
+        import measure_media as mm
+        with tempfile.TemporaryDirectory() as tmp:
+            ref = Path(tmp) / "references"
+            for name in ("editing", mm.PRIVATE):
+                (ref / name / "sub").mkdir(parents=True)
+                (ref / name / "sub" / "a.mp4").write_bytes(b"x")
+            with mock.patch.object(kb, "REF", ref), mock.patch.object(kb, "K", Path(tmp) / "kb"):
+                self.assertEqual(list(kb.index_files()), ["editing/sub/a.mp4"])
+            with mock.patch.object(mm, "measure", return_value={"samples": []}):
+                mm.scan(ref, Path(tmp) / "k" / "media.json", False)
+            self.assertEqual(list(mm.read(Path(tmp) / "k" / "media.json")), ["editing/sub/a.mp4"])
+
+    def test_detect_cuts_merges_flash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            clip = Path(tmp) / "flash.mp4"
+            # 1.0s 閃白兩格（進、出算同一刀），2.0s 真正換畫面
+            subprocess.run(
+                ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=160x90:r=30:d=3", "-vf",
+                 "drawbox=color=white:t=fill:enable='between(n,30,31)+gte(n,60)'", str(clip)],
+                check=True,
+            )
+            self.assertEqual([round(t, 1) for t in detect_cuts(clip)], [1.0, 2.0])
 
 
 if __name__ == "__main__":

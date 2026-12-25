@@ -115,7 +115,7 @@ def main(argv=None):
 
     s = sub.add_parser("analyze")
     s.add_argument("input")
-    s.add_argument("--threshold", type=float, default=0.3)
+    s.add_argument("--threshold", type=float, default=0.2)
 
     s = sub.add_parser("export")
     s.add_argument("input")
@@ -207,10 +207,10 @@ def selftest():
     assert "gamma=1.350" in match_filter({**neutral, "YAVG": 10}, neutral)
     e0 = {"type": "S", "music": "x", "music_start": 0, "clips": []}
     tl0 = [({"src": "a"}, 0, 9.0, [Path("a.mov")])] * 2
-    ids = lambda e, tl: [rid for rid, _, fn in LINT_RULES if rid not in ("L04", "L08", "L09", "L11") and fn(e, tl)]
+    ids = lambda e, tl: [rid for rid, _, fn in LINT_RULES if rid not in ("L04", "L08", "L09", "L11", "L12") and fn(e, tl)]
     assert ids(e0, tl0) == ["L01", "L02", "L06", "L07"]
     assert ids({**e0, "music_start": 1.5, "music_tail": 3, "titles": [{"start": 1}]}, [(*tl0[0][:2], 4.0, tl0[0][3])] * 2) == []
-    assert LINT_RULES[-1][2]({}, tl0) == ["a.mov：沒看過縮圖表，先跑 contact 再選入點"]
+    assert next(fn for rid, _, fn in LINT_RULES if rid == "L11")({}, tl0) == ["a.mov：沒看過縮圖表，先跑 contact 再選入點"]
     cue = cue_chain({"in": 10, "out": 40, "at": 46.1, "db": -4}, "[mc0]", "[3:a]")
     assert cue.startswith("[3:a]atrim=10:40,") and "afade=t=out:st=28.000:d=2" in cue and cue.endswith("adelay=46100:all=1[mc0]")
     assert loudness_gain(-17.3, -3.4) == 2.3 and loudness_gain(-15.2, -1) == 0.0

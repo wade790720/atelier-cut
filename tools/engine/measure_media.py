@@ -12,10 +12,9 @@ if _TOOLS not in sys.path:
 from studio import ROOT, IMAGE
 
 REF = ROOT/'references'
+PRIVATE = '_private'  # references/ 裡使用者自留的影片，不分析、不進知識庫
 K_DOCS = ROOT/'knowledge'
 K = K_DOCS/'data'
-PROJECT = ROOT/'projects/261218-S01-2026Recap'
-WORK = ROOT/'experiments/recap/work'
 
 def write(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +53,7 @@ def measure(path, raw):
 def scan(folder,out,raw):
     data={}
     for p in sorted(folder.rglob('*')):
+        if PRIVATE in p.parts: continue
         if p.suffix.lower() not in IMAGE|{'.mp4','.mov'}: continue
         key=p.relative_to(folder).as_posix()
         cache=out.parent/'metrics'/(key+'.json')
@@ -68,4 +68,3 @@ def scan(folder,out,raw):
 
 if __name__=='__main__':
     scan(REF,K/'media.json',False)
-    scan(PROJECT/'raw',WORK/'assets.json',True)

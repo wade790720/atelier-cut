@@ -5,7 +5,7 @@ from io import BytesIO
 from pathlib import Path
 
 from .audio import loudness
-from .common import IMAGE, _media_info, duration, find_font, resolve, run, version_suffix, workdir
+from .common import IMAGE, ROOT, _media_info, duration, find_font, resolve, run, version_suffix, workdir
 from .components import load_edit
 
 
@@ -39,6 +39,34 @@ def _l09(e, tl):  # R06
     ]
 
 
+def ref_rows(e, total):
+    """參考片使用紀錄：逐筆核對 edit.json 的 refs。回傳 [(筆記, 技巧, 理由, 秒數或略過原因, 問題)]。"""
+    base, rows = (ROOT / "references").resolve(), []
+    for r in e.get("refs", []):
+        note, quote, at = r.get("note", ""), "".join(r.get("quote", "").split()), r.get("at", [])
+        at = at if isinstance(at, list) else [at]
+        f, bad = (base / note).resolve(), []
+        if f.suffix != ".md" or not f.is_relative_to(base) or "_private" in f.parts or not f.is_file():
+            bad.append("找不到筆記")
+        elif len(quote) < 8 or quote not in "".join(f.read_text(encoding="utf-8-sig").split()):
+            bad.append("quote 要照抄筆記原文，至少 8 個字")
+        if not r.get("skill") or not r.get("why"):
+            bad.append("缺 skill 或 why")
+        if not at and not r.get("skipped"):
+            bad.append("還沒標 at 秒數，也沒寫 skipped 原因")
+        if any(not isinstance(t, (int, float)) or not 0 <= t < total for t in at):
+            bad.append(f"at 不在片長 {total:.1f} 秒內")
+        where = "、".join(f"{t}s" for t in at) or f"沒用：{r.get('skipped', '')}"
+        rows.append((note, r.get("skill", ""), r.get("why", ""), where, "；".join(bad)))
+    return rows
+
+
+def _l12(e, tl):
+    if not e.get("refs"):
+        return ["沒有 refs，看不出這支片用了哪些參考片技巧"]
+    return [f"{n or '（沒寫 note）'}：{bad}" for n, *_, bad in ref_rows(e, sum(d for _, _, d, _ in tl)) if bad]
+
+
 LINT_RULES = [
     ("L01", "R04 音樂不要先出", lambda e, tl: ["配樂在 1 秒內就進場，開場先讓現場聲出來"]
         if (e.get("music") and e.get("music_start", 0) < 1)
@@ -63,7 +91,9 @@ LINT_RULES = [
         if "stack" not in c and fs[0].suffix.lower() not in IMAGE
         and not (fs[0].parent.parent / "work" / "contact" / f"{fs[0].stem}.jpg").exists()
     })),
+    ("L12", "參考片使用紀錄", _l12),
 ]
+
 
 
 def validate_edit_schema(e, project=None):
@@ -255,6 +285,9 @@ def cmd_review(a):
         f"- 每分鐘片段數：{per_min}（最後一格只算 {total % 60:.0f} 秒；前慢後快的話，後面的數字要比前面大）",
         f"- 片段數 {len(tl)}，平均 {total / len(tl):.1f} 秒", "",
         "## lint 提醒", "", *([f"- {rid}（{ref}）{m}" for rid, ref, m in found] or ["- 無"]), "",
+        "## 參考片使用紀錄", "", "程式只核對筆記、原文和秒數是真的；技巧用得好不好，請對照秒數看成片。", "",
+        "| 參考筆記 | 技巧 | 為什麼用 | 成片位置 | 核對 |", "| --- | --- | --- | --- | --- |",
+        *[f"| {n} | {skill} | {reason} | {where} | {bad or '通過'} |" for n, skill, reason, where, bad in ref_rows(e, total)], "",
         "## 情緒配方", "", *recipe_md(recipes, why), "",
         "## 人眼檢查（看縮圖總覽後填）", "",
         "- [ ] R01 一句話說得出故事線", "- [ ] R03 開場順，沒有硬切", "- [ ] R09 色調像同一卷底片",

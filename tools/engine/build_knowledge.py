@@ -10,7 +10,7 @@ _TOOLS = str(Path(__file__).resolve().parents[1])
 for _p in (_ENGINE, _TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from measure_media import REF,K,read,write
+from measure_media import PRIVATE,REF,K,read,write
 from studio import COMPONENTS,expand
 
 # id, unit, evidence pattern. Text hits are hints, not measured values.
@@ -110,7 +110,7 @@ def align(steps, speech):
 def index_files():
     files={}
     for p in sorted(REF.rglob('*')):
-        if not p.is_file(): continue
+        if not p.is_file() or PRIVATE in p.parts: continue
         key=p.relative_to(REF).as_posix()
         row=files[key]=dict(bytes=p.stat().st_size)
         ext=p.suffix.lower()

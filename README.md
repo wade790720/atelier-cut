@@ -43,6 +43,7 @@ atelier-cut/
 │  ├─ 情緒引擎規劃.md              #   情緒引擎設計文件
 │  ├─ 情緒配方樣本.json            #   標準情緒配方範例
 │  ├─ components/                 #   剪輯元件庫與預覽頁 index.html
+│  ├─ _private/                    #   自留影片，AI 與知識庫都略過（不進 Git）
 │  └─ <editing|music|storytelling|characters>/
 │     ├─ *.md                     #   拆解筆記（Git 追蹤）
 │     ├─ *.mp4                    #   參考影片（不進 Git）
@@ -59,7 +60,6 @@ atelier-cut/
 │     ├─ work/                    #   edit.json、contact/、字幕、review.md、復盤.md
 │     └─ out/                     #   成片 final_S.mp4 / final_L.mp4 與文案
 ├─ library/                       # 共用素材庫：music / sfx / overlays / luts / fonts（大檔不進 Git）
-├─ experiments/                   # 實驗性試剪與對照輸出（不進 Git）
 └─ archive/                       # 結案專案、舊版文件與歷史實驗腳本（不進 Git）
 ```
 

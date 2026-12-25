@@ -9,7 +9,7 @@ _TOOLS = str(Path(__file__).resolve().parents[1])
 for _p in (_ENGINE, _TOOLS):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from measure_media import K,K_DOCS,REF,WORK,read,write,scan,measure
+from measure_media import K,K_DOCS,REF,read,write,scan,measure
 from build_knowledge import build
 from emotion import compile_graph
 
@@ -35,7 +35,6 @@ def publish(media):
     sources=read(K/'sources.json')
     assert set(media)=={p for p in sources if Path(p).suffix.lower() in ('.jpg','.png','.mp4','.mov')}
     rows=['# Atelier Cut 情緒引擎 v0.1','',
-          '先看 [情緒版](../experiments/recap/out/emotion.mp4) 和 [對照版](../experiments/recap/out/control.mp4)。兩版只改了高潮前的配樂處理。','',
           '## 資料覆蓋','',f'{len(sources)} 個參考檔，含 {len(media)} 個影像檔。{len(timelines)} 組逐字稿與切鏡分析，共 {sum(len(t["segments"]) for t in timelines.values())} 個語音區間。', '',
           '逐字稿、字幕與文字檔是同一段語音的不同格式，以 JSON 為時間軸。步驟採校正筆記。抽格、文字命中與共同原子都只能提示關聯，不能證明心理效果。','',
           '## 配方與條件','', '|目的|組合|必要條件|程式能力|','|---|---|---|---|']

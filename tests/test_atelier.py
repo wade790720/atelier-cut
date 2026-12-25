@@ -17,14 +17,14 @@ if str(TOOLS) not in sys.path:
 from atelier.audio import (
     ambience_segments, cue_chain, detect_beats, keep_segments, loudness, loudness_gain, normalize_loudness, spatial_eq_filter, srt_time,
 )
-from atelier.cli import selftest
+from atelier.cli import main, selftest
 from atelier.common import ROOT as ATELIER_ROOT, duration, map_text_for_font, workdir
 from atelier.nle import cmd_fcpxml
 from atelier import qa
 from atelier.qa import validate_edit_schema
 from atelier.render import cmd_render
 from atelier.sfx_gen import SFX_PRESETS, generate_sfx
-from atelier.titles import TITLE_STYLES, make_title
+from atelier.titles import TITLE_STYLES, make_hollow_title, make_title
 from atelier.workspace import clean_project, detect_cuts
 
 
@@ -298,6 +298,59 @@ class TestAtelierCore(unittest.TestCase):
             self.assertLessEqual(peak, -1.0)
             self.assertGreater(lufs, before[0])
             self.assertLessEqual(level(1) - before[1], -15 - before[0] + 0.5)
+
+    def test_gate_blocks_bad_exports(self):
+        with tempfile.TemporaryDirectory() as td:
+            work, out = Path(td) / "p" / "work", Path(td) / "p" / "out"
+            work.mkdir(parents=True)
+            tone = ["-f", "lavfi", "-i", "sine=440:r=48000:d=3"]
+            pic = lambda size: ["-f", "lavfi", "-i", f"testsrc2=s={size}:r=30:d=3"]
+            make = lambda f, *args: subprocess.run(["ffmpeg", "-y", "-v", "error", *args, str(f)], check=True)
+            make(work / "rough.mp4", *pic("270x480"), *tone, "-shortest")
+            args = ["export", str(work / "rough.mp4"), "S"]
+
+            main(args)
+            good = out / "final_S.mp4"
+            self.assertTrue(all(ok for _, ok, _ in qa.gate_rows(good, "S")), qa.gate_rows(good, "S"))
+            self.assertEqual(list(work.glob("未過關_*")), [])
+            main(["gate", str(good), "S"])
+            failed = lambda f, kind="S": {n for n, ok, _ in qa.gate_rows(f, kind) if not ok}
+            self.assertEqual(failed(good, "L"), {"畫面"})
+
+            before = good.read_bytes()
+            with mock.patch("atelier.render.normalize_loudness"), self.assertRaises(SystemExit):
+                main(args)
+            self.assertEqual(good.read_bytes(), before)
+            held = work / "未過關_final_S.mp4"
+            self.assertEqual(failed(held), {"音量"})
+            with self.assertRaises(SystemExit):
+                main(["gate", str(held), "S"])
+
+            bad = work / "bad.mp4"
+            make(bad, "-i", str(good), "-c", "copy", "-movflags", "0")
+            self.assertEqual(failed(bad), {"聲音與播放"})
+            make(bad, "-i", str(good), "-c", "copy", "-an", "-movflags", "+faststart")
+            self.assertEqual(failed(bad), {"聲音與播放"})
+            make(bad, "-i", str(good), "-vf", "setparams=color_trc=smpte2084", "-c:a", "copy", "-movflags", "+faststart")
+            self.assertEqual(failed(bad), {"色彩"})
+            make(bad, "-i", str(good), "-c:v", "copy", "-af", "volume=20dB", "-c:a", "aac", "-movflags", "+faststart")
+            self.assertEqual(failed(bad), {"音量", "峰值"})
+            make(bad, "-i", str(good), "-vf", "noise=alls=90:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10",
+                 "-t", "1", "-c:a", "copy", "-movflags", "+faststart")
+            self.assertIn("位元率", failed(bad))
+
+    def test_hollow_title_opens_without_a_fade(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as td:
+            mov = Path(td) / "h.mov"
+            make_hollow_title({"props": {"text": "大海"}, "start": 0, "end": 3}, 270, 480, 30, mov)
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mov), "-vf", "alphaextract,format=gray",
+                                  "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        a = np.frombuffer(raw, np.uint8).reshape(-1, 480, 270)
+        self.assertEqual(a[0].min(), 255)
+        self.assertLess(a[30].min(), 5)
+        self.assertGreater(a[70].max(), 250)
+        self.assertLess(a[-1].mean(), 40)
 
     def test_wipe_in_keeps_timeline(self):
         with tempfile.TemporaryDirectory() as td:

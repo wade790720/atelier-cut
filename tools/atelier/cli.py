@@ -7,7 +7,7 @@ from .audio import cmd_beats, cmd_cut, cmd_stems, cmd_transcribe, cue_chain, kee
 from .common import ROOT
 from .components import COMPONENTS, cmd_components, expand
 from .nle import cmd_fcpxml, cmd_jianying, cover_scale
-from .qa import LINT_RULES, cmd_contact, cmd_lint, cmd_recipes, cmd_retro, cmd_review
+from .qa import LINT_RULES, cmd_contact, cmd_gate, cmd_lint, cmd_recipes, cmd_retro, cmd_review
 from .render import cmd_export, cmd_render, focus_place, match_filter
 from .sfx_gen import cmd_sfx
 from .workspace import cmd_analyze, cmd_catalog, cmd_clean, cmd_grab, cmd_ingest, cmd_learn, cmd_new, cmd_understand
@@ -26,6 +26,7 @@ render     依 work/edit.json 剪輯清單接片 → out/final.mp4（前後自�
 lint       依 references/剪輯守則.md 檢查 edit.json，render 前自動跑
 recipes    情緒配方檢查：哪些已成立、可以加、缺什麼，並列出參考片出處（只讀）
 contact    素材縮圖表：每支影片依間隔抽格並標秒數，挑入點用 → work/contact/
+gate       上傳成片必過規格（色彩、畫面、位元率、響度、聲音與播放），沒過就報錯；render／export 自動跑
 review     成片自我驗收：縮圖總覽、音量、節奏、BT.709 檢查 → work/review.md
 retro      專案復盤（提案確認制）：產生 work/復盤.md，含客觀評分與待確認升級提案
 fcpxml     依 work/edit.json 匯出 FCPXML 1.9 時間軸 → 1 鍵匯入 DaVinci Resolve 精雕
@@ -57,6 +58,7 @@ COMMANDS = {
     "lint": cmd_lint,
     "recipes": cmd_recipes,
     "contact": cmd_contact,
+    "gate": cmd_gate,
     "review": cmd_review,
     "retro": cmd_retro,
     "catalog": cmd_catalog,
@@ -152,6 +154,10 @@ def main(argv=None):
     s.add_argument("inputs", nargs="+")
     s.add_argument("--step", type=float, help="每幾秒抽一格，預設全長的 1/20")
     s.add_argument("--out", help="輸出資料夾，預設同專案 work/contact/")
+
+    s = sub.add_parser("gate", help="檢查任何成片（含 DaVinci 輸出）是否符合上傳規格，沒過回傳錯誤")
+    s.add_argument("video", help="要檢查的成片")
+    s.add_argument("type", choices="SL")
 
     s = sub.add_parser("review")
     s.add_argument("edit", help="專案的 work/edit.json")

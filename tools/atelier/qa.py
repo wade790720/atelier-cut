@@ -1,11 +1,12 @@
 """Quality assurance: lint rules, contact sheets, self-review, and proposal-based retrospectives."""
 import datetime
 import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
 
 from .audio import loudness
-from .common import IMAGE, ROOT, _media_info, duration, find_font, resolve, run, version_suffix, workdir
+from .common import IMAGE, ROOT, SPEC, _media_info, duration, find_font, probe, resolve, run, version_suffix, workdir
 from .components import load_edit
 
 
@@ -311,6 +312,58 @@ def cmd_contact(a):
         print(f"{out / (f.stem + '.jpg')}（{len(cells)} 格，每格 {step:.1f} 秒）")
 
 
+def faststart(f):
+    """MP4 的索引（moov）排在影音資料（mdat）前面，才能邊載邊播。"""
+    with open(f, "rb") as fh:
+        while len(head := fh.read(8)) == 8:
+            size, kind = int.from_bytes(head[:4], "big"), head[4:]
+            if kind in (b"moov", b"mdat"):
+                return kind == b"moov"
+            if size == 1:  # 超過 4 GB 的區塊，真正的大小寫在後面 8 bytes
+                size = int.from_bytes(fh.read(8), "big") - 8
+            if size < 8:
+                return False
+            fh.seek(size - 8, 1)
+    return False
+
+
+def gate_rows(f, kind):
+    info = probe(f)
+    v = next((s for s in info["streams"] if s["codec_type"] == "video"), {})
+    au = next((s for s in info["streams"] if s["codec_type"] == "audio"), None)
+    color = [v.get(k, "沒標") for k in ("pix_fmt", "color_range", "color_space", "color_primaries", "color_transfer")]
+    size, mbps = (v.get("width"), v.get("height")), float(info["format"]["bit_rate"]) / 1e6
+    lufs, peak = loudness(f) if au else (float("-inf"), float("-inf"))
+    silent = lufs <= -70  # EBU R128 的靜音門檻
+    fast = faststart(f)
+    return [
+        ("色彩", color == ["yuv420p", "tv", "bt709", "bt709", "bt709"], f"{','.join(color)}（目標 yuv420p、tv，其餘 bt709）"),
+        ("畫面", size == SPEC[kind] and v.get("codec_name") == "h264",
+         f"{size[0]}×{size[1]} {v.get('codec_name')}（目標 {SPEC[kind][0]}×{SPEC[kind][1]} h264）"),
+        ("位元率", mbps <= 20, f"{mbps:.1f} Mbps（目標 20 以下）" + ("；偏低，看一下有沒有糊掉" if mbps < 5 else "")),
+        ("音量", silent or -16 <= lufs <= -14, "整支沒有聲音，確認是不是刻意的" if silent else f"{lufs:.1f} LUFS（目標 -16 到 -14）"),
+        ("峰值", peak <= -1, f"{peak:.1f} dBFS（目標 -1 以下）"),
+        ("聲音與播放", bool(au) and au["codec_name"] == "aac" and fast,
+         f"{au['codec_name'] if au else '沒有音軌'}、{'可以' if fast else '不能'}邊載邊播（目標 aac、可以）"),
+    ]
+
+
+def gate(f, kind):
+    rows = gate_rows(f, kind)
+    for n, ok, v in rows:
+        print(f"{'✓' if ok else '✗'} {n}：{v}")
+    return all(ok for _, ok, _ in rows)
+
+
+def cmd_gate(a):
+    f = Path(a.video).resolve()
+    if not f.is_file():
+        sys.exit(f"找不到影片：{f}")
+    if not gate(f, a.type):
+        sys.exit("沒過關，修好 ✗ 的項目再上傳")
+    print("過關：格式和音量都對。畫面好不好看、字清不清楚，還是要自己看")
+
+
 def cmd_review(a):
     """成片自我驗收：縮圖總覽、音量、節奏、守則檢查，寫成 work/review.md。"""
     edit = Path(a.edit).resolve()
@@ -325,29 +378,15 @@ def cmd_review(a):
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", final, "-vf",
         f"fps=24/{total:.2f},scale=270:-2,tile=6x4:padding=4", "-frames:v", "1", sheet,
     ])
-    lufs, peak = loudness(final)
     bad = scan_video(final, e)
-    mbps = float(subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0", str(final)],
-        capture_output=True, text=True,
-    ).stdout) / 1e6
     tl = timeline(e, work.parent)
     per_min = [sum(1 for _, t0, *_ in tl if m * 60 <= t0 < (m + 1) * 60) for m in range(int(total // 60) + 1)]
     found = lint(edit)
     ignored = e.get("lint_ignore", {})
     broken = [f"- {rid}：{(ignored.get(rid) if isinstance(ignored, dict) else '') or '**還沒寫理由**'}" for rid in ignored]
     recipes, why = recipe_rows(edit)
-    cs_info = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0",
-         "-show_entries", "stream=pix_fmt,color_range,color_space", "-of", "csv=p=0", str(final)],
-        capture_output=True, text=True,
-    ).stdout.strip()
-    is_bt709 = "bt709" in cs_info and "tv" in cs_info
     checks = [
-        ("音量", -16.5 <= lufs <= -13.5, f"{lufs:.1f} LUFS（目標 -16 到 -14）"),
-        ("峰值", peak <= -1, f"{peak:.1f} dBFS（目標低於 -1）"),
-        ("位元率", mbps <= 20, f"{mbps:.1f} Mbps（目標 20 以下）"),
-        ("色彩空間", is_bt709, f"{cs_info}（目標 yuv420p,tv,bt709）"),
+        *gate_rows(final, e["type"]),
         ("長度", e["type"] == "L" or total <= 180, f"{total:.1f} 秒"),
         ("壞格", not bad, f"{len(bad)} 個地方要看一眼"),
         ("守則", not found, f"{len(found)} 個 lint 提醒"),

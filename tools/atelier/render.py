@@ -23,8 +23,8 @@ from .common import (
     version_suffix,
 )
 from .components import load_edit
-from .qa import cmd_lint, cmd_review
-from .titles import make_animated_title, make_title, remotion_render
+from .qa import cmd_lint, cmd_review, gate
+from .titles import hollow_settle, make_animated_title, make_hollow_title, make_title, remotion_render
 
 
 GLUE = ",acompressor=threshold=-18dB:ratio=2.2:attack=25:release=250:makeup=1"  # 多首配樂壓成同一個空間
@@ -68,12 +68,15 @@ def cmd_export(a):
     w, h = SPEC[a.type]
     src = Path(a.input).resolve()
     if a.out:
-        out = Path(a.out).resolve()
+        dest = Path(a.out).resolve()
     elif src.parent.name == "work":  # 專案內 → out/
-        out = src.parent.parent / "out" / f"final_{a.type}{version_suffix(getattr(a, 'version', None))}.mp4"
-        out.parent.mkdir(exist_ok=True)
+        dest = src.parent.parent / "out" / f"final_{a.type}{version_suffix(getattr(a, 'version', None))}.mp4"
+        dest.parent.mkdir(exist_ok=True)
     else:
-        out = src.with_name(src.stem + f"_final_{a.type}.mp4")
+        dest = src.with_name(src.stem + f"_final_{a.type}.mp4")
+    hold = dest.parent.parent / "work" if dest.parent.name == "out" else dest.parent
+    hold.mkdir(exist_ok=True)
+    held = hold / f"未過關_{dest.name}"
     total = duration(src)
     vf = f"scale={w}:{h}:force_original_aspect_ratio=increase:{BT709_SCALE},crop={w}:{h},setsar=1"
     if a.lut:  # 字幕之前套色，字幕才不會被染色
@@ -148,7 +151,15 @@ def cmd_export(a):
         vcur, n = f"[vt{k}]", n + 1
 
     for o in getattr(a, "overlays", None) or []:
-        cmd += ["-i", remotion_render(o, a.type, src.parent / "_remotion")]
+        if o["comp"] == "HollowTitle":
+            mov = src.parent / f"_title_hollow{n}.mov"
+            make_hollow_title(o, w, h, 30, mov)
+            anim_clean.append(mov)
+            fc.append(f"{vcur}{hollow_settle(o)}[hs{n}]")
+            vcur = f"[hs{n}]"
+        else:
+            mov = remotion_render(o, a.type, src.parent / "_remotion")
+        cmd += ["-i", mov]
         fc.append(
             f"[{n}:v]format=yuva420p,setpts=PTS-STARTPTS+{o['start']}/TB[o{n}];"
             f"{vcur}[o{n}]overlay=0:0:eof_action=pass[vo{n}]"
@@ -230,15 +241,18 @@ def cmd_export(a):
     )
     script = src.parent / "_export_filter.txt"
     script.write_text(";".join(fc), encoding="utf-8")
-    run([*cmd, "-/filter_complex", script, "-map", "[vout]", "-map", "[aout]", *ENC, "-maxrate", "16M", "-bufsize", "32M", out], cwd=cwd)
+    run([*cmd, "-/filter_complex", script, "-map", "[vout]", "-map", "[aout]", *ENC, "-maxrate", "16M", "-bufsize", "32M", held], cwd=cwd)
     script.unlink()
     for png in src.parent.glob("_title*.png"):
         png.unlink()
     for mov in anim_clean:
         if mov.exists():
             mov.unlink()
-    normalize_loudness(out)
-    print(out)
+    normalize_loudness(held)
+    if not gate(held, a.type):
+        sys.exit(f"沒過關，沒有輸出到 {dest}（舊檔沒動）。這次的檔留在 {held}")
+    held.replace(dest)
+    print(dest)
 
 
 def export_edit(e, project, tmp, edit):

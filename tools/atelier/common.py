@@ -89,7 +89,8 @@ def duration(f):
 def probe(f):
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration:stream=codec_type,width,height,r_frame_rate,color_transfer", "-of", "json", str(f)],
+         "format=duration,bit_rate:stream=codec_type,codec_name,width,height,r_frame_rate,"
+         "pix_fmt,color_range,color_space,color_primaries,color_transfer", "-of", "json", str(f)],
         capture_output=True, text=True, encoding="utf-8", check=True,
     )
     return json.loads(out.stdout)

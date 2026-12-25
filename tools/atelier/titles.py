@@ -178,6 +178,81 @@ def make_title(t, w, h, out):
     _with_shadow(img, mask, style, w).save(out)
 
 
+def _thickest_stroke_center_radius(img):
+    from PIL import ImageFilter
+    import numpy as np
+    cur, r = img.point(lambda v: 255 * (v > 127)), 0
+    while (nxt := cur.filter(ImageFilter.MinFilter(3))).getbbox():
+        cur, r = nxt, r + 1
+    ys, xs = np.nonzero(np.asarray(cur))
+    i = ((xs - img.width / 2) ** 2 + (ys - img.height / 2) ** 2).argmin()
+    return float(xs[i]) + 0.5, float(ys[i]) + 0.5, max(r, 1)
+
+
+HOLLOW_HOLD = 0.45
+HOLLOW_ZOOM = 0.16
+
+
+def make_hollow_title(o, w, h, fps, out_mov):
+    from PIL import Image, ImageDraw, ImageFont
+    import numpy as np
+    text, dur = o["props"]["text"], o["end"] - o["start"]
+    path = find_font(o["props"].get("font") or "NotoSansTC-VF.ttf")
+    text = map_text_for_font(path, text)
+    check_glyphs(path, text)
+    K, n = 4, len(text)
+    size = min(w * 0.8 / (n + 0.12 * (n - 1)), h * 0.26)
+    font = ImageFont.truetype(path, int(size * K))
+    if not o["props"].get("font"):
+        font.set_variation_by_axes([800])
+    big = Image.new("L", (int((n * size * 1.12 + 80) * K), int(size * 1.5 * K)))
+    for i, ch in enumerate(text):
+        x = big.width / 2 + (i - (n - 1) / 2) * size * 1.12 * K
+        ImageDraw.Draw(big).text((x, big.height / 2), ch, font=font, fill=255, anchor="mm")
+    half, small = big.reduce(2), big.reduce(K)
+    px, py, r = _thickest_stroke_center_radius(small)
+    x0, y0 = w / 2 + px - small.width / 2, h * 0.46 + py - small.height / 2
+    full = math.hypot(w / 2, h / 2) / r * 1.12
+    hold_end, pass_end = dur * HOLLOW_HOLD, dur * 0.85
+
+    def mask(t):
+        u = max(0.0, min(1.0, (t - hold_end) / (pass_end - hold_end)))
+        if u >= 1:
+            return np.full((h, w), 255.0)
+        push = 1 + 0.05 * min(t, hold_end) / hold_end
+        s = push * (full / push) ** min(1.0, u ** 2.1 * (1 - 0.35 * u) / 0.65)
+        k = 1 - (1 - min(u * 1.25, 1)) ** 2
+        sx, sy = x0 + (w / 2 - x0) * k, y0 + (h / 2 - y0) * k
+        src, m = (half, K / 2) if s < 2 else (big, K)
+        return np.asarray(src.transform(
+            (w, h), Image.Transform.AFFINE, (m / s, 0, (px - sx / s) * m, 0, m / s, (py - sy / s) * m),
+            resample=Image.Resampling.BILINEAR), float)
+
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
+         "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "qtrle", "-pix_fmt", "argb", str(out_mov)],
+        stdin=subprocess.PIPE,
+    )
+    frame = np.zeros((h, w, 4), np.uint8)
+    for i in range(math.ceil(pass_end * fps)):
+        t = i / fps
+        blur = [t + j / 16 / fps for j in range(8)] if t >= hold_end else [t]
+        p = min(t / 0.7, 1)
+        frame[..., 3] = 255.5 - sum(map(mask, blur)) / len(blur) * p * p * (3 - 2 * p)
+        proc.stdin.write(frame.tobytes())
+    proc.stdin.close()
+    proc.wait()
+    assert proc.returncode == 0, f"鏤空字編碼失敗：{out_mov}"
+
+
+def hollow_settle(o):
+    s, d = o["start"], o["end"] - o["start"]
+    m = f"(0.5-0.5/(1+{HOLLOW_ZOOM}*pow(1-clip((in/30-{s + d * HOLLOW_HOLD:.3f})/{d * (1 - HOLLOW_HOLD):.3f},0,1),3)))"
+    l, r, t, b = f"W*{m}", f"W*(1-{m})", f"H*{m}", f"H*(1-{m})"
+    return (f"perspective=x0='{l}':y0='{t}':x1='{r}':y1='{t}':x2='{l}':y2='{b}':x3='{r}':y3='{b}'"
+            f":interpolation=cubic:eval=frame:enable='between(t,{s},{o['end']})'")
+
+
 def remotion_render(o, kind, cache):
     """Remotion 畫透明 ProRes 4444；同樣的元件和參數只畫一次。"""
     props = {**o["props"], "type": kind, "duration": round(o["end"] - o["start"], 3)}

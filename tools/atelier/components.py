@@ -50,8 +50,7 @@ def _quick_cuts(c, p):
     return clips[:-1] + last, [(k, {**d, "at": d["at"] + each * (len(clips) - 1)}) for k, d in ev]
 
 
-def _remotion(comp, required, at=0.3, length=3):
-    """動態圖像元件：交給 tools/remotion 的同名 composition 畫成透明影片，export 時疊上去。"""
+def _overlay(comp, required, at=0.3, length=3):
     def fn(c, p):
         for k in required:
             assert k in p, f"{comp} 少了必填參數 {k}"
@@ -75,15 +74,15 @@ COMPONENTS = {
              "lead=1.2 提早秒數、src/in/out 預設借本段原音、amb=-28、fi、fo=1.5、hp=120、lp=4800"),
     "quick_cuts": (_quick_cuts, "插幀快切", "R05", "一件事拍了很多張、要壓縮時間；放在段落尾巴，最後一張閃白收",
                    "srcs（必填，檔名或 [檔名, 入點]）、each=0.3、flash_last=true"),
-    "intro_card": (_remotion("IntroCard", ["name"]), "角色出場卡（Remotion）", "R14",
+    "intro_card": (_overlay("IntroCard", ["name"]), "角色出場卡（Remotion）", "R14",
                    "人物第一次出現的鏡頭；人物在畫面中上方、左下角要空",
                    "name（必填）、role、note、at=0.3、len=3"),
-    "quote_line": (_remotion("QuoteLine", ["text"]), "金句過場（Remotion）", "R14",
+    "quote_line": (_overlay("QuoteLine", ["text"]), "金句過場（Remotion）", "R14",
                    "段落之間的空鏡、慢鏡頭；一句話總結這一段，12 字以內",
                    "text（必填）、at=0.3、len=3.5"),
-    "hollow_title": (_remotion("HollowTitle", ["text"], at=0), "鏤空字開場（Remotion）", "R26",
+    "hollow_title": (_overlay("HollowTitle", ["text"], at=0), "文字穿越開場", "R26",
                      "片頭第一刀、換章第一刀；字是地名或主題 1–4 字，這段畫面要亮、有動態",
-                     "text（必填）、at=0、len=3"),
+                     "text（必填）、font=字型檔名（粗的字才透得出畫面）、at=0、len=3"),
 }
 
 

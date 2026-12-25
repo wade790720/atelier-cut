@@ -2,7 +2,6 @@ import React from 'react';
 import {Composition, staticFile} from 'remotion';
 import {IntroCard} from './IntroCard';
 import {QuoteLine} from './QuoteLine';
-import {HollowTitle} from './HollowTitle';
 
 // studio.py 傳進來的共同參數：成片類型決定尺寸，duration 秒數決定長度
 type Base = {type?: 'S' | 'L'; duration?: number};
@@ -22,9 +21,6 @@ export const Root: React.FC = () => (
       calculateMetadata={meta} />
     <Composition id="QuoteLine" component={QuoteLine} width={1080} height={1920} fps={30} durationInFrames={90}
       defaultProps={{type: 'S', duration: 3.5, text: '有些夜晚，值得記一輩子'}}
-      calculateMetadata={meta} />
-    <Composition id="HollowTitle" component={HollowTitle} width={1080} height={1920} fps={30} durationInFrames={90}
-      defaultProps={{type: 'S', duration: 3, text: '大海'}}
       calculateMetadata={meta} />
   </>
 );

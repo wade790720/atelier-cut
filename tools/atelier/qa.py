@@ -254,6 +254,79 @@ def scan_video(f, e):
     return scan_frames(frames, fps) + scan_audio(y, sr, [(d["start"], d["end"]) for d in e.get("ducks", [])])
 
 
+def _luminance(rgb):
+    """sRGB（0–255）換成線性 RGB 和相對亮度。"""
+    import numpy as np
+    c = rgb / 255
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    return c, c @ [0.2126, 0.7152, 0.0722]
+
+
+def card_contrast(frame, card):
+    """字和字邊背景的對比（WCAG 算法，1 到 21）。frame 是成片一格，card 是同尺寸的 RGBA 字卡。
+    成片那個位置不是這張字卡時（例如在 DaVinci 改過排版）回傳 None。"""
+    import numpy as np
+    from PIL import ImageFilter
+    ink = card.getchannel("A").point(lambda v: 255 * (v > 200))
+    grow = lambda n: np.asarray(ink.filter(ImageFilter.MaxFilter(n))) > 0
+    on = np.asarray(ink) > 0
+    text = _luminance(np.asarray(card.convert("RGB"))[on].mean(0))[1]
+    if abs(np.median(_luminance(frame[on])[1]) - text) > 0.25:
+        return None
+    bg = np.percentile(_luminance(frame[grow(15) & ~grow(5)])[1], 80)
+    return (max(text, bg) + 0.05) / (min(text, bg) + 0.05)
+
+
+def green_cast(frame):
+    """中性灰區域的 Lab a 值，越負越綠；灰色太少時回傳 None。"""
+    import numpy as np
+    px = frame[frame.max((1, 2)) > 12].reshape(-1, 3)  # 不算上下黑邊
+    xyz = _luminance(px)[0] @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]])
+    xyz /= [0.9505, 1, 1.089]
+    g = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    L, a, b = 116 * g[:, 1] - 16, 500 * (g[:, 0] - g[:, 1]), 200 * (g[:, 1] - g[:, 2])
+    gray = (np.hypot(a, b) < 14) & (L > 25) & (L < 92)
+    return float(a[gray].mean()) if len(gray) and gray.mean() > 0.03 else None
+
+
+CARD_MIN = 2.2
+GREEN_MAX = -5.5  # shortcut: 只用 2026 Recap 的 78 顆鏡頭定出來，下一支片有誤報或漏抓就重調
+
+
+def scan_look(f, e, tl):
+    """回傳 (看不清的字卡, 偏綠的鏡頭, 沒檢查的字卡數)，前兩個是 [(秒, 問題)]。"""
+    import tempfile
+    from concurrent.futures import ThreadPoolExecutor
+    import numpy as np
+    from PIL import Image
+    from .titles import TITLE_STYLES, make_title
+    w, h = SPEC[e["type"]]
+    last = duration(f) - 0.1
+
+    def grab(t, w, h):
+        raw = subprocess.run(
+            ["ffmpeg", "-v", "error", "-threads", "2", "-ss", f"{min(t, last):.3f}", "-i", str(f), "-frames:v", "1",
+             "-vf", f"scale={w}:{h}", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(h, w, 3)
+
+    def check_card(t):
+        with tempfile.TemporaryDirectory() as td:
+            make_title(t, w, h, png := Path(td) / "card.png")
+            card = Image.open(png).convert("RGBA")
+        at = [t["start"] + (t["end"] - t["start"]) * k for k in (0.4, 0.55, 0.7)]
+        return min(((r, s) for s in at if (r := card_contrast(grab(s, w, h), card)) is not None), default=None)
+
+    titles = e.get("titles", [])
+    cards = [t for t in titles if t.get("style", "line") in TITLE_STYLES]
+    with ThreadPoolExecutor(6) as pool:
+        ratios = list(pool.map(check_card, cards))
+        casts = list(pool.map(lambda c: green_cast(grab(c[1] + c[2] * 0.55, w // 4, h // 4)), tl))
+    seen = [(t["text"], *rs) for t, rs in zip(cards, ratios) if rs]
+    dim = [(s, f"「{text}」和背景太接近，對比 {r:.1f}（低於 {CARD_MIN} 要看一下）") for text, r, s in seen if r < CARD_MIN]
+    green = [(t0, f"{fs[0].name} 偏綠或偏青") for (_, t0, _, fs), a in zip(tl, casts) if a is not None and a < GREEN_MAX]
+    return dim, green, len(titles) - len(seen)
+
+
 def recipe_rows(edit):
     """情緒配方檢查。知識庫沒建或缺套件時回傳原因，不擋 render。"""
     try:
@@ -380,6 +453,7 @@ def cmd_review(a):
     ])
     bad = scan_video(final, e)
     tl = timeline(e, work.parent)
+    dim, green, unchecked = scan_look(final, e, tl)
     per_min = [sum(1 for _, t0, *_ in tl if m * 60 <= t0 < (m + 1) * 60) for m in range(int(total // 60) + 1)]
     found = lint(edit)
     ignored = e.get("lint_ignore", {})
@@ -389,6 +463,8 @@ def cmd_review(a):
         *gate_rows(final, e["type"]),
         ("長度", e["type"] == "L" or total <= 180, f"{total:.1f} 秒"),
         ("壞格", not bad, f"{len(bad)} 個地方要看一眼"),
+        ("字卡", not dim, f"{len(dim)} 張可能看不清" + (f"；{unchecked} 張沒檢查" if unchecked else "")),
+        ("偏綠", not green, f"{len(green)} 顆鏡頭要看一眼"),
         ("守則", not found, f"{len(found)} 個 lint 提醒"),
     ]
     md = [
@@ -400,6 +476,8 @@ def cmd_review(a):
         f"- 片段數 {len(tl)}，平均 {total / len(tl):.1f} 秒", "",
         "## 自動抓壞格", "", "程式只抓得到黑格、閃爍、斷音和音量突跳；刻意的閃白或停頓也可能列進來。爆音要自己聽。", "",
         *([f"- {t:.2f}s：{m}" for t, m in bad] or ["- 無"]), "",
+        "## 字卡和偏色", "", "只提醒，不會自動改。字幕、Remotion、鏤空字卡，還有在 DaVinci 改過樣式的字卡沒檢查；刻意的綠色燈光也可能列進來。", "",
+        *([f"- {t:.1f}s：{m}" for t, m in dim + green] or ["- 無"]), "",
         "## lint 提醒", "", *([f"- {rid}（{ref}）{m}" for rid, ref, m in found] or ["- 無"]), "",
         "## 刻意打破的守則", "", *(broken or ["- 無"]), "",
         "## 參考片使用紀錄", "", "程式只核對筆記、原文和秒數是真的；技巧用得好不好，請對照秒數看成片。", "",
@@ -416,7 +494,7 @@ def cmd_review(a):
     out.write_text("\n".join(md), encoding="utf-8")
     for n, ok, v in checks:
         print(f"{'✓' if ok else '✗'} {n}：{v}")
-    for t, m in bad:
+    for t, m in bad + dim + green:
         print(f"  {t:.2f}s {m}")
     print(f"情緒配方：{why}" if why else "情緒配方：" + "、".join(
         f"{s} {n}" for s in ("已成立", "可以加", "要看一下", "未成立", "缺資料") if (n := sum(r[2] == s for r in recipes))))

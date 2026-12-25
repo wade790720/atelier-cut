@@ -250,6 +250,23 @@ class TestAtelierCore(unittest.TestCase):
             for sub in ("raw", "raw/05_五月/a"):
                 self.assertEqual(workdir(Path(td) / "p" / sub / "a.mov"), want)
 
+    def test_scan_look_flags_dim_cards_and_green_shots(self):
+        with tempfile.TemporaryDirectory() as td:
+            out, png = Path(td) / "a.mp4", Path(td) / "t.png"
+            make_title({"text": "測試"}, 1080, 1920, png)
+            graph = (
+                "color=0xE8E8E8:s=1080x1920:d=1[a];color=0x303030:s=1080x1920:d=1[b];color=0x788878:s=1080x1920:d=2[c];"
+                "[a][b][c]concat=n=3[v];[v][0:v]overlay=enable='lt(t,2)'"
+            )
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(png), "-filter_complex", graph, "-pix_fmt", "yuv420p", str(out)], check=True)
+            titles = [{"text": "測試", "start": i, "end": i + 1} for i in range(3)]  # 第三張不在畫面上
+            titles.append({"text": "測試", "style": "note", "start": 3, "end": 4})
+            tl = [({}, i, 1, [Path(f"{i}.mov")]) for i in range(4)]
+            dim, green, unchecked = qa.scan_look(out, {"type": "S", "titles": titles}, tl)
+        self.assertEqual([int(t) for t, _ in dim], [0])
+        self.assertEqual([t for t, _ in green], [2, 3])
+        self.assertEqual(unchecked, 2)
+
     def test_scan_catches_bad_frames_and_dropouts(self):
         import numpy as np
         rng = np.random.default_rng(0)

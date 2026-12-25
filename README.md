@@ -105,7 +105,7 @@ atelier-cut/
 | `python tools/studio.py fcpxml projects/<專案>/work/edit.json` | 匯出 FCPXML 1.9 時間軸，一鍵進 **DaVinci Resolve** 精雕 |
 | `python tools/studio.py jianying projects/<專案>/work/edit.json` | 匯出剪映專業版草稿 |
 | `python tools/studio.py gate <成片> S\|L` | 檢查成片是否符合上傳規格，不符合就回傳錯誤。`render` 和 `export` 會自動跑，DaVinci 和剪映輸出的檔要手動跑 |
-| `python tools/studio.py review projects/<專案>/work/edit.json` | 產出縮圖總覽與技術驗收報告 `work/review.md` |
+| `python tools/studio.py review projects/<專案>/work/edit.json` | 產出縮圖總覽與技術驗收報告 `work/review.md`，並提醒看不清的字卡和偏綠的鏡頭 |
 | `python tools/studio.py retro projects/<專案>/work/edit.json` | 產出提案確認制復盤報告 `work/復盤.md` |
 | `python tools/studio.py components` | 列出所有剪輯元件並重建 `references/components/index.html` |
 | `python tools/studio.py catalog` | 重建 `library/catalog.json` 素材索引 |

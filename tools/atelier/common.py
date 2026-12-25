@@ -58,10 +58,11 @@ SCENE_GRADES = {
 
 
 def workdir(src):
-    """raw/ 裡的檔案 → 同專案 work/；其他 → 原資料夾。"""
+    """raw/ 裡的檔案（含子資料夾）→ 同專案 work/；其他 → 原資料夾。"""
     src = Path(src).resolve()
-    if src.parent.name == "raw":
-        d = src.parent.parent / "work"
+    raw = next((p for p in src.parents if p.name == "raw"), None)
+    if raw:
+        d = raw.parent / "work"
         d.mkdir(exist_ok=True)
         return d
     return src.parent

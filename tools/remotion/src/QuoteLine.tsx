@@ -12,8 +12,8 @@ export const QuoteLine: React.FC<{text: string}> = ({text}) => {
   return (
     <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', opacity: out}}>
       {fontStyle}
-      <div style={{fontFamily: 'SHS Light', color: 'white', fontSize: 64 * u, letterSpacing: 14 * u,
-        textShadow: '0 2px 24px rgba(0,0,0,.6)', maxWidth: 900 * u, textAlign: 'center', lineHeight: 1.6}}>
+      <div style={{fontFamily: 'Card', color: 'white', fontSize: 64 * u, letterSpacing: 14 * u,
+        textShadow: '0 1px 6px rgba(10,14,20,.4)', maxWidth: 900 * u, textAlign: 'center', lineHeight: 1.6}}>
         {[...text].map((ch, i) => {
           const p = interpolate(f, [i * per, i * per + 10], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
           return <span key={i} style={{opacity: p, filter: `blur(${(1 - p) * 8 * u}px)`, display: 'inline-block'}}>{ch}</span>;

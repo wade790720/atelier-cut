@@ -14,9 +14,11 @@ TOOLS = ROOT / "tools"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
-from atelier.audio import ambience_segments, cue_chain, detect_beats, keep_segments, loudness_gain, spatial_eq_filter, srt_time
+from atelier.audio import (
+    ambience_segments, cue_chain, detect_beats, keep_segments, loudness, loudness_gain, normalize_loudness, spatial_eq_filter, srt_time,
+)
 from atelier.cli import selftest
-from atelier.common import ROOT as ATELIER_ROOT, map_text_for_font
+from atelier.common import ROOT as ATELIER_ROOT, duration, map_text_for_font, workdir
 from atelier.nle import cmd_fcpxml
 from atelier import qa
 from atelier.qa import validate_edit_schema
@@ -223,6 +225,103 @@ class TestAtelierCore(unittest.TestCase):
                 check=True,
             )
             self.assertEqual([round(t, 1) for t in detect_cuts(clip)], [1.0, 2.0])
+
+    def test_cards_have_no_dark_band_and_stay_centred(self):
+        import numpy as np
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            for style in ("hero", "chapter", "line", "vertical_spine", "reels_italic"):
+                for text in ("上海的夜晚", "那年我們都在路上慢慢走回家"):
+                    out = Path(td) / "t.png"
+                    make_title({"style": style, "text": text, "sub": "SUMMER 2026", "kicker": "第二章"}, 1080, 1920, out)
+                    a = np.array(Image.open(out))
+                    alpha = a[..., 3]
+                    self.assertEqual(alpha[:, [0, -1]].max(), 0, f"{style}：碰到畫面左右邊緣")
+                    dark = (alpha > 0) & (a[..., :3].max(-1) < 60)
+                    self.assertLessEqual(alpha[dark].max(), 130, f"{style}：陰影太重")
+                    if style != "vertical_spine":
+                        xs = np.where((a[..., 0] > 200) & (alpha > 128))[1]
+                        self.assertAlmostEqual((xs.min() + xs.max()) / 2, 540, delta=20, msg=style)
+
+    def test_workdir_finds_project_from_raw_subfolder(self):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "p").mkdir()
+            want = (Path(td) / "p" / "work").resolve()
+            for sub in ("raw", "raw/05_五月/a"):
+                self.assertEqual(workdir(Path(td) / "p" / sub / "a.mov"), want)
+
+    def test_scan_catches_bad_frames_and_dropouts(self):
+        import numpy as np
+        rng = np.random.default_rng(0)
+        scene = lambda v: np.full((64, 36), v, np.int16) + rng.integers(-20, 20, (64, 36))
+        a, b = scene(120), scene(60)
+        clean = np.array([a] * 40 + [b] * 40).astype(np.uint8)
+        fade = np.array([a * k // 40 for k in range(40, 0, -1)]).clip(0, 255).astype(np.uint8)
+        self.assertEqual(qa.scan_frames(clean, 30), [])
+        self.assertEqual(qa.scan_frames(fade, 30), [])
+        for at, n in ((10, 1), (39, 2)):
+            bad = clean.copy()
+            bad[at:at + n] = 0
+            self.assertEqual([(round(t * 30), m) for t, m in qa.scan_frames(bad, 30)], [(at, f"閃過 {n} 格黑畫面")])
+        flick = clean.copy()
+        flick[10:34:2] += 8
+        self.assertEqual([m[:6] for _, m in qa.scan_frames(flick, 30)], ["畫面連續閃爍"])
+
+        y = rng.normal(0, 0.05, 16000 * 6).astype(np.float32)
+        self.assertEqual(qa.scan_audio(y, 16000), [])
+        cut = y.copy()
+        cut[32000:35200] = 0
+        self.assertEqual(qa.scan_audio(cut, 16000), [(2.0, "聲音斷掉 0.20 秒")])
+        self.assertEqual(qa.scan_audio(cut, 16000, [(1.8, 2.4)]), [])
+        jump = y.copy()
+        jump[48000:] *= 0.05
+        self.assertEqual([m[:5] for _, m in qa.scan_audio(jump, 16000)], ["音量突然變"])
+
+    def test_loudness_silent_and_quiet_opening(self):
+        with tempfile.TemporaryDirectory() as td:
+            make = lambda name, src: subprocess.run(
+                ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=black:s=64x64:r=30:d=8", "-f", "lavfi", "-i", src,
+                 "-t", "8", "-c:v", "libx264", "-c:a", "aac", "-b:a", "192k", str(Path(td) / name)], check=True)
+            make("silent.mp4", "anullsrc=r=48000:cl=stereo")
+            normalize_loudness(Path(td) / "silent.mp4")
+            self.assertEqual(loudness(Path(td) / "silent.mp4")[1], float("-inf"))
+
+            # 前 4 秒很小聲、後面有尖峰：補正後開頭只能跟著整支一起變大
+            make("q.mp4", "aevalsrc='if(lt(t,4),0.01,0.05)*sin(880*t)+if(gt(t,4),0.7*sin(1200*t)*lt(mod(t,1),0.01))':s=48000:c=stereo")
+            f = Path(td) / "q.mp4"
+            level = lambda ss: float(subprocess.run(
+                ["ffmpeg", "-hide_banner", "-ss", str(ss), "-t", "2", "-i", str(f), "-af", "volumedetect", "-f", "null", "-"],
+                capture_output=True, text=True).stderr.split("mean_volume: ")[1].split(" dB")[0])
+            before = (loudness(f)[0], level(1))
+            normalize_loudness(f)
+            lufs, peak = loudness(f)
+            self.assertLessEqual(peak, -1.0)
+            self.assertGreater(lufs, before[0])
+            self.assertLessEqual(level(1) - before[1], -15 - before[0] + 0.5)
+
+    def test_wipe_in_keeps_timeline(self):
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td) / "p"
+            (proj / "raw").mkdir(parents=True)
+            (proj / "work").mkdir()
+            for name, col in (("a", "red"), ("b", "blue")):
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color={col}:s=108x192:r=30:d=2",
+                                str(proj / "raw" / f"{name}.mp4")], check=True)
+            e = {"type": "S", "clips": [{"src": "raw/a.mp4", "in": 0, "out": 2}, {"src": "raw/b.mp4", "in": 0, "out": 2, "wipe_in": 0.6}]}
+            edit = proj / "work" / "edit.json"
+            edit.write_text(json.dumps(e), encoding="utf-8")
+            self.assertEqual(validate_edit_schema(e, proj), [])
+            self.assertTrue(validate_edit_schema({**e, "clips": e["clips"][::-1]}, proj))
+            with mock.patch("atelier.render.export_edit"):
+                cmd_render(SimpleNamespace(edit=edit))
+            out = proj / "work" / "render.mp4"
+            self.assertAlmostEqual(duration(out), 4.0, delta=0.05)
+            px = lambda t: subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1", "-vf",
+                                           "scale=2:2:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+            self.assertGreater(px(1.9)[0], 200)
+            mid = px(2.3)
+            self.assertGreater(abs(mid[0] - mid[9]), 60)  # 左上和右下還是不同鏡頭：正在斜掃
+            self.assertLess(px(2.8)[0], 40)
 
 
 if __name__ == "__main__":

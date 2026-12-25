@@ -16,11 +16,11 @@ export const IntroCard: React.FC<{name: string; role?: string; note?: string}> =
     <AbsoluteFill>
       {fontStyle}
       <div style={{position: 'absolute', left: 72 * u, bottom: 520 * u, transform: `translateX(${x}px)`, opacity: op,
-        color: 'white', textShadow: '0 2px 18px rgba(0,0,0,.55)'}}>
+        color: 'white', textShadow: '0 1px 6px rgba(10,14,20,.4)'}}>
         <div style={{width: 120 * u * line, height: 3 * u, background: '#e8c27a', marginBottom: 22 * u}} />
-        <div style={{fontFamily: 'Microsoft JhengHei', fontWeight: 700, fontSize: 92 * u, letterSpacing: 8 * u, lineHeight: 1.1}}>{name}</div>
-        {role && <div style={{fontFamily: 'SHS Light', fontSize: 40 * u, letterSpacing: 10 * u, marginTop: 14 * u, opacity: .9}}>{role}</div>}
-        {note && <div style={{fontFamily: 'SHS Light', fontSize: 30 * u, letterSpacing: 4 * u, marginTop: 18 * u, opacity: .7}}>{note}</div>}
+        <div style={{fontFamily: 'Card', fontSize: 92 * u, letterSpacing: 8 * u, lineHeight: 1.1}}>{name}</div>
+        {role && <div style={{fontFamily: 'Card', fontSize: 40 * u, letterSpacing: 10 * u, marginTop: 14 * u, opacity: .9}}>{role}</div>}
+        {note && <div style={{fontFamily: 'Card', fontSize: 30 * u, letterSpacing: 4 * u, marginTop: 18 * u, opacity: .7}}>{note}</div>}
       </div>
     </AbsoluteFill>
   );

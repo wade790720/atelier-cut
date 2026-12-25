@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from .audio import amb_sfx, ambience_segments, cue_chain, leveled, mean_volume, music_chain, normalize_loudness, spatial_eq_filter
+from .audio import amb_sfx, ambience_segments, cue_chain, duck_filter, leveled, mean_volume, music_chain, normalize_loudness, spatial_eq_filter
 from .common import (
     BT709_SCALE,
     BT709_SETPARAMS,
@@ -110,8 +110,10 @@ def cmd_export(a):
             fb_d = duration(fb_p)
             at, op = fb["at"], fb.get("opacity", 0.8)
             cmd += ["-i", fb_p]
+            mi = _media_info(fb_p)
+            turn = "transpose=1," if (mi["w"] > mi["h"]) != (w > h) else ""  # 素材方向和成片不同才轉
             fc.append(
-                f"[{n}:v]transpose=1,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+                f"[{n}:v]{turn}scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
                 f"fps=30,format=gbrp,setpts=PTS-STARTPTS+{at}/TB[fb{idx}];"
                 f"{vcur}[fb{idx}]blend=all_mode=screen:all_opacity={op}:eof_action=pass:"
                 f"enable='between(t,{at:.3f},{at + fb_d:.3f})'[vfb{idx}]"
@@ -123,7 +125,7 @@ def cmd_export(a):
     anim_clean = []
     for k, t in enumerate(getattr(a, "titles", None) or []):
         d = t["end"] - t["start"]
-        if t.get("animate") and t.get("style", "line") in ("hero", "vertical_spine", "chapter", "line"):
+        if t.get("style") == "vertical_spine" or (t.get("animate") and t.get("style") != "stamp"):  # 直排只有動態版
             mov = src.parent / f"_title_anim{k}.mov"
             make_animated_title(t, w, h, 30, mov)
             anim_clean.append(mov)
@@ -169,18 +171,16 @@ def cmd_export(a):
     else:
         fc.append(f"{vlast}format=yuv420p,{BT709_SETPARAMS}[vout]")
 
-    duck = "".join(
-        f",volume=enable='between(t,{d['start']},{d['end']})':volume={d['db']}dB"
-        for d in getattr(a, "ducks", None) or []
-    )
+    duck = "".join(duck_filter(d) for d in getattr(a, "ducks", None) or [])
     cues = getattr(a, "music_cues", None)
     if cues:
         for i, c in enumerate(cues):
             cmd += ["-i", c["path"]]
             fc.append(cue_chain(c, f"[mc{i}]", f"[{n}:a]"))
             n += 1
-        fc.append(
-            "".join(f"[mc{i}]" for i in range(len(cues))) + f"amix=inputs={len(cues)}:normalize=0,"
+        fc.append(  # 先墊一軌靜音，否則第一首的延後進場會被 amix 吃掉
+            f"anullsrc=r=48000:cl=stereo,atrim=0:{total:.3f}[mc];[mc]"
+            + "".join(f"[mc{i}]" for i in range(len(cues))) + f"amix=inputs={len(cues) + 1}:normalize=0,"
             f"apad,atrim=0:{total:.3f}{duck}{GLUE if getattr(a, 'music_glue', False) else ''}[m];[0:a]asplit[vo][sc];"
             f"[m][sc]sidechaincompress=threshold=0.1:ratio=6:attack=20:release=500[md];"
             f"[vo][md]amix=inputs=2:duration=first:normalize=0[a0]"
@@ -311,17 +311,21 @@ def cmd_render(a):
         return ""
 
     cover = f"scale={w}:{h}:force_original_aspect_ratio=increase:{BT709_SCALE},crop={w}:{h},setsar=1,format=yuv420p"
+    wipes = 0
     for i, (c, fs) in enumerate(zip(e["clips"], srcs)):
         speed = c.get("speed", 1)
         dur = (c["out"] - c["in"]) / speed
+        nxt = e["clips"][i + 1] if i + 1 < len(e["clips"]) else {}
+        ext = nxt.get("wipe_in", 0)  # 下一段要柔邊掃進來：這段多演 ext 秒墊在底下，剪接點和總長都不變
+        vdur = dur + ext
         assert dur > 0, f"第 {i + 1} 段 out 要大於 in：{c}"
         frames = round(dur * fps)
         if "stack" in c:
             ph = (h - 24) // 3
-            parts.append(f"color=black:s={w}x{h}:r={fps}:d={dur},format=yuv420p[bg{i}]")
+            parts.append(f"color=black:s={w}x{h}:r={fps}:d={vdur},format=yuv420p[bg{i}]")
             last = f"[bg{i}]"
             for j, f in enumerate(fs):
-                cmd += clip_inputs(c, f, dur)
+                cmd += clip_inputs(c, f, vdur)
                 parts.append(
                     f"[{k}:v]scale={w}:{ph}:force_original_aspect_ratio=increase:{BT709_SCALE},crop={w}:{ph},setsar=1"
                     f"{fix(f, c)},format=rgba,fade=in:st={j * 0.3}:d=0.3:alpha=1[p{i}_{j}];"
@@ -331,7 +335,7 @@ def cmd_render(a):
             parts.append(f"{last}fps={fps},scale={w}:{h}:{BT709_SCALE},format=yuv420p[vc{i}]")
         else:
             f = fs[0]
-            cmd += clip_inputs(c, f, dur)
+            cmd += clip_inputs(c, f, vdur)
             if f.suffix.lower() in IMAGE:
                 push = (
                     f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase:{BT709_SCALE},crop={w * 2}:{h * 2},"
@@ -348,8 +352,9 @@ def cmd_render(a):
                 else:
                     parts.append(f"[{k}:v]{push}{fix(f, c)}[vc{i}]")
             else:
-                slow = f",setpts=(PTS-STARTPTS)/{speed}" if speed != 1 else ""
-                parts.append(f"[{k}:v]{cover}{slow}{fix(f, c)},fps={fps},trim=duration={dur}[vc{i}]")
+                pts = f",setpts=(PTS-STARTPTS)/{speed}"  # 原速也要歸零，否則有些素材會晚一格，整支越差越多
+                hold = f",tpad=stop_mode=clone:stop_duration={ext}" if ext else ""  # 素材不夠長就停在最後一格
+                parts.append(f"[{k}:v]{cover}{pts}{fix(f, c)},fps={fps}{hold},trim=duration={vdur}[vc{i}]")
             k += 1
         fades = "".join([
             f",fade=in:st=0:d={c['fade_in']}" if c.get("fade_in") else "",
@@ -357,7 +362,18 @@ def cmd_render(a):
             f",fade=in:st=0:d={c['flash']}:color=white" if c.get("flash") else "",
             f",fade=out:st={dur - c['fade_out']:.3f}:d={c['fade_out']}" if c.get("fade_out") else "",
         ])
-        parts.append(f"[vc{i}]setsar=1,format=yuv420p{fades},{BT709_SETPARAMS}[v{i}]")
+        head = f"[vc{i}]"
+        if ext:
+            parts.append(f"[vc{i}]split[vm{i}][vt{i}];[vm{i}]trim=duration={dur}[vh{i}];"
+                         f"[vt{i}]trim=start={dur},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,fps={fps},settb=AVTB[tail{i}]")
+            head = f"[vh{i}]"
+        wipe = c.get("wipe_in")
+        if wipe:  # 方向一次左上、一次右下，不會整支都往同一邊掃（R24）
+            wipes += 1
+            parts.append(f"{head}setsar=1,format=yuv420p,fps={fps},settb=AVTB[vn{i}];"
+                         f"[tail{i - 1}][vn{i}]xfade=transition={'diagtl' if wipes % 2 else 'diagbr'}:duration={wipe}:offset=0[vw{i}]")
+            head = f"[vw{i}]"
+        parts.append(f"{head}setsar=1,format=yuv420p{fades},{BT709_SETPARAMS}[v{i}]")
         f = fs[0]
         audio = (
             "stack" not in c and f.suffix.lower() not in IMAGE and speed == 1

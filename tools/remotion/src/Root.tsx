@@ -11,14 +11,14 @@ const meta = ({props}: {props: Base}) => {
   return {width, height, fps: 30, durationInFrames: Math.round((props.duration ?? 3) * 30)};
 };
 
-// library/fonts 是 public 資料夾（--public-dir），字型不用安裝
-const css = `@font-face{font-family:"SHS Light";src:url("${staticFile('SourceHanSansTW-Light.otf')}")}`;
+// 和 titles.py 同一套思源宋體（裝在系統裡）；沒裝就退回 library/fonts（--public-dir）的黑體
+const css = `@font-face{font-family:"Card";src:local("Source Han Serif TW SemiBold"),local("SourceHanSerifTW-SemiBold"),url("${staticFile('SourceHanSansTW-Light.otf')}")}`;
 export const fontStyle = <style>{css}</style>;
 
 export const Root: React.FC = () => (
   <>
     <Composition id="IntroCard" component={IntroCard} width={1080} height={1920} fps={30} durationInFrames={90}
-      defaultProps={{type: 'S', duration: 3, name: '阿凱', role: '球隊隊長', note: '這一年打了 48 場'}}
+      defaultProps={{type: 'S', duration: 3, name: '阿凱'}}
       calculateMetadata={meta} />
     <Composition id="QuoteLine" component={QuoteLine} width={1080} height={1920} fps={30} durationInFrames={90}
       defaultProps={{type: 'S', duration: 3.5, text: '有些夜晚，值得記一輩子'}}

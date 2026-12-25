@@ -194,7 +194,8 @@ def loudness(f):
         ["ffmpeg", "-hide_banner", "-i", str(f), "-af", "ebur128=peak=true", "-f", "null", "-"],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
     ).stderr
-    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", log)[-1]), float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", log)[-1])
+    num = r"(-?[\d.]+|-inf)"  # 整支沒聲音時是 -inf
+    return float(re.findall(rf"I:\s+{num} LUFS", log)[-1]), float(re.findall(rf"Peak:\s+{num} dBFS", log)[-1])
 
 
 def loudness_gain(lufs, peak, target=-15.0, ceiling=-1.0):
@@ -205,13 +206,16 @@ def loudness_gain(lufs, peak, target=-15.0, ceiling=-1.0):
 
 
 def normalize_loudness(f):
-    """成片響度不對就自動補正（只重壓音訊，畫面直接 copy 保留 BT.709）。峰值受限時改用 EBU R128 loudnorm。"""
+    """成片響度不對就自動補正（只重壓音訊，畫面直接 copy 保留 BT.709）。整支加同一個音量，安靜的地方不會被另外拉大；超過峰值的瞬間用 limiter 壓。"""
     lufs, peak = loudness(f)
-    if -16 <= lufs <= -14 and peak <= -1.0:
+    if lufs <= -70 or (-16 <= lufs <= -14 and peak <= -1.0):  # -70 是 EBU R128 的靜音門檻
         return
     tmp = f.with_name(f.stem + "_loud" + f.suffix)
     gain = loudness_gain(lufs, peak)
-    af = f"volume={gain}dB" if -16 <= lufs + gain <= -14 else "loudnorm=I=-15.0:TP=-1.2:LRA=11"
+    af = f"volume={gain}dB"
+    if not -16 <= lufs + gain <= -14 or peak + gain > -1.0:  # 升到 192k 再壓，取樣點之間的峰值也壓得到；0.79 = -2 dB，留 1 dB 給 AAC
+        full = 0.0 if -16 <= lufs <= -14 else -15.0 - lufs
+        af = f"volume={full:.1f}dB,aresample=192000,alimiter=limit=0.79:level=false:attack=5:release=80,aresample=48000"
     run([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", f, "-c:v", "copy",
         "-af", af,
@@ -220,6 +224,13 @@ def normalize_loudness(f):
     tmp.replace(f)
     l2, p2 = loudness(f)
     print(f"響度 {lufs:.1f} LUFS → {l2:.1f} LUFS（Peak {p2:.1f} dBFS）", file=sys.stderr)
+
+
+def duck_filter(d, ramp=0.15):
+    """在 start–end 之間把配樂壓低 db，頭尾各用 ramp 秒漸變，不會突然斷掉。"""
+    r = min(ramp, (d["end"] - d["start"]) / 2)
+    k = f"clip(min((t-{d['start']})/{r:.3f},({d['end']}-t)/{r:.3f}),0,1)"
+    return f",volume='1-{1 - 10 ** (d['db'] / 20):.4f}*{k}':eval=frame"
 
 
 def leveled(c, project):

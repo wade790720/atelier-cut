@@ -89,7 +89,7 @@ LINT_RULES = [
     ("L11", "R19 選段先看縮圖表", lambda e, tl: sorted({
         f"{fs[0].name}：沒看過縮圖表，先跑 contact 再選入點" for c, t0, d, fs in tl
         if "stack" not in c and fs[0].suffix.lower() not in IMAGE
-        and not (fs[0].parent.parent / "work" / "contact" / f"{fs[0].stem}.jpg").exists()
+        and not (workdir(fs[0]) / "contact" / f"{fs[0].stem}.jpg").exists()
     })),
     ("L12", "參考片使用紀錄", _l12),
 ]
@@ -120,6 +120,13 @@ def validate_edit_schema(e, project=None):
             spd = c.get("speed", 1)
             if not isinstance(spd, (int, float)) or spd <= 0:
                 errs.append(f"clips[{i}] speed 必須 > 0（目前：{spd!r}）")
+            wipe = c.get("wipe_in", 0)
+            if not isinstance(wipe, (int, float)) or wipe < 0:
+                errs.append(f"clips[{i}] wipe_in 必須是秒數（目前：{wipe!r}）")
+            elif wipe and i == 0:
+                errs.append("clips[0] 是第一段，前面沒有畫面，不能用 wipe_in")
+            elif wipe and not errs and wipe > (c["out"] - c["in"]) / spd:
+                errs.append(f"clips[{i}] wipe_in {wipe} 秒比這一段還長")
             if project is not None:
                 for s in c.get("stack", [c.get("src")]):
                     if isinstance(s, str) and not resolve(s, project).exists():
@@ -164,7 +171,7 @@ def timeline(e, project):
 
 
 def lint(edit):
-    """回傳 [(規則, 守則, 問題)]。edit.json 的 "lint_ignore": ["L07"] 可略過已決定接受的規則。"""
+    """回傳 [(規則, 守則, 問題)]。edit.json 的 "lint_ignore": {"L07": "理由"} 可略過刻意打破的規則。"""
     e = load_edit(edit)
     project = edit.parent.parent
     schema_errs = validate_edit_schema(e, project=project)
@@ -182,12 +189,76 @@ def cmd_lint(a):
     return found
 
 
+def scan_frames(frames, fps):
+    """frames：(格數, 高, 寬) 灰階縮圖。回傳 [(秒, 問題)]：閃一下的黑格、閃一下的異格、連續閃爍。"""
+    import numpy as np
+    f = frames.astype(np.int16)
+    luma = f.mean((1, 2))
+    diff = lambda a, b: float(np.abs(f[a] - f[b]).mean())
+    out, i = [], 1
+    while i < len(f) - 1:
+        hit = 0
+        if diff(i, i - 1) > 12:
+            for n in range(1, min(4, len(f) - i)):  # 最多連續 3 格，之後要回到正常
+                black = luma[i:i + n].max() < 14 and min(luma[i - 1], luma[i + n]) > 28
+                if black or (diff(i + n, i - 1) < 0.3 * diff(i, i - 1) and diff(i + n, i + n - 1) > 12):
+                    out.append((i / fps, f"閃過 {n} 格{'黑畫面' if black else '不一樣的畫面'}"))
+                    hit = n
+                    break
+        i += hit + 1
+    d = np.diff(luma)
+    flips = (d[1:] * d[:-1] < 0) & (np.minimum(abs(d[1:]), abs(d[:-1])) > 2)  # 忽亮忽暗：相鄰兩次亮度變化方向相反
+    win, spans = max(4, round(fps / 2)), []
+    for s in range(len(flips) - win + 1):
+        if flips[s:s + win].mean() > 0.6:
+            if spans and s <= spans[-1][1]:
+                spans[-1][1] = s + win
+            else:
+                spans.append([s, s + win])
+    out = [(t, m) for t, m in out if not any(a <= t * fps <= b + 2 for a, b in spans)]  # 閃爍裡的單格不重複列
+    return sorted(out + [(a / fps, f"畫面連續閃爍 {(b - a) / fps:.1f} 秒") for a, b in spans])
+
+
+def scan_audio(y, sr, quiet=()):
+    """y：單聲道波形。回傳 [(秒, 問題)]：中間突然斷掉、音量突然跳很多。quiet 是刻意壓低的時段 [(起, 迄)]。"""
+    import numpy as np
+    hop = sr // 50
+    n = len(y) // hop
+    db = 20 * np.log10(np.sqrt((y[:n * hop].reshape(n, hop) ** 2).mean(1)) + 1e-6)
+    skip = lambda t: any(a - 0.5 <= t <= b + 0.5 for a, b in quiet)
+    out, i = [], 1
+    while i < n:
+        if db[i] < -65 and db[i - 1] > -45:
+            j = i
+            while j < n and db[j] < -65:
+                j += 1
+            if j < n and j - i <= 50 and db[j:j + 3].max() > -45 and not skip(i / 50):  # 靜 1 秒以內又回來
+                out.append((i / 50, f"聲音斷掉 {(j - i) / 50:.2f} 秒"))
+            i = j
+        i += 1
+    for i in range(50, n - 50, 5):  # 前後各 1 秒的平均音量
+        a, b = (10 * np.log10((10 ** (x / 10)).mean()) for x in (db[i - 50:i], db[i:i + 50]))
+        if max(a, b) > -40 and abs(b - a) > 18 and not skip(i / 50) and not (out and i / 50 - out[-1][0] < 1.5 and out[-1][1].startswith("音量")):
+            out.append((i / 50, f"音量突然{'變大' if b > a else '變小'} {abs(b - a):.0f} dB"))
+    return sorted(out)
+
+
+def scan_video(f, e):
+    """成片逐格檢查。只列提醒：刻意的閃白、停頓也可能被列出來，要自己看一眼。"""
+    import numpy as np
+    fps, sr = _media_info(f)["fps"], 16000
+    raw = lambda *args: subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), *args, "-"], capture_output=True, check=True).stdout
+    frames = np.frombuffer(raw("-an", "-vf", "scale=36:64:flags=area,format=gray", "-f", "rawvideo"), np.uint8).reshape(-1, 64, 36)
+    y = np.frombuffer(raw("-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le"), np.float32)
+    return scan_frames(frames, fps) + scan_audio(y, sr, [(d["start"], d["end"]) for d in e.get("ducks", [])])
+
+
 def recipe_rows(edit):
     """情緒配方檢查。知識庫沒建或缺套件時回傳原因，不擋 render。"""
     try:
         from engine.emotion import report
         return report(edit), None
-    except (ImportError, FileNotFoundError) as err:
+    except (ImportError, FileNotFoundError, AssertionError) as err:  # AssertionError：素材被移走
         return [], f"沒檢查（{err}）。先跑 python -X utf8 tools/engine/emotion_catalog.py 建立知識庫"
 
 
@@ -255,6 +326,7 @@ def cmd_review(a):
         f"fps=24/{total:.2f},scale=270:-2,tile=6x4:padding=4", "-frames:v", "1", sheet,
     ])
     lufs, peak = loudness(final)
+    bad = scan_video(final, e)
     mbps = float(subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0", str(final)],
         capture_output=True, text=True,
@@ -262,6 +334,8 @@ def cmd_review(a):
     tl = timeline(e, work.parent)
     per_min = [sum(1 for _, t0, *_ in tl if m * 60 <= t0 < (m + 1) * 60) for m in range(int(total // 60) + 1)]
     found = lint(edit)
+    ignored = e.get("lint_ignore", {})
+    broken = [f"- {rid}：{(ignored.get(rid) if isinstance(ignored, dict) else '') or '**還沒寫理由**'}" for rid in ignored]
     recipes, why = recipe_rows(edit)
     cs_info = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0",
@@ -275,6 +349,7 @@ def cmd_review(a):
         ("位元率", mbps <= 20, f"{mbps:.1f} Mbps（目標 20 以下）"),
         ("色彩空間", is_bt709, f"{cs_info}（目標 yuv420p,tv,bt709）"),
         ("長度", e["type"] == "L" or total <= 180, f"{total:.1f} 秒"),
+        ("壞格", not bad, f"{len(bad)} 個地方要看一眼"),
         ("守則", not found, f"{len(found)} 個 lint 提醒"),
     ]
     md = [
@@ -284,7 +359,10 @@ def cmd_review(a):
         *[f"| {n} | {'通過' if ok else '要修'} | {v} |" for n, ok, v in checks], "",
         f"- 每分鐘片段數：{per_min}（最後一格只算 {total % 60:.0f} 秒；前慢後快的話，後面的數字要比前面大）",
         f"- 片段數 {len(tl)}，平均 {total / len(tl):.1f} 秒", "",
+        "## 自動抓壞格", "", "程式只抓得到黑格、閃爍、斷音和音量突跳；刻意的閃白或停頓也可能列進來。爆音要自己聽。", "",
+        *([f"- {t:.2f}s：{m}" for t, m in bad] or ["- 無"]), "",
         "## lint 提醒", "", *([f"- {rid}（{ref}）{m}" for rid, ref, m in found] or ["- 無"]), "",
+        "## 刻意打破的守則", "", *(broken or ["- 無"]), "",
         "## 參考片使用紀錄", "", "程式只核對筆記、原文和秒數是真的；技巧用得好不好，請對照秒數看成片。", "",
         "| 參考筆記 | 技巧 | 為什麼用 | 成片位置 | 核對 |", "| --- | --- | --- | --- | --- |",
         *[f"| {n} | {skill} | {reason} | {where} | {bad or '通過'} |" for n, skill, reason, where, bad in ref_rows(e, total)], "",
@@ -299,6 +377,8 @@ def cmd_review(a):
     out.write_text("\n".join(md), encoding="utf-8")
     for n, ok, v in checks:
         print(f"{'✓' if ok else '✗'} {n}：{v}")
+    for t, m in bad:
+        print(f"  {t:.2f}s {m}")
     print(f"情緒配方：{why}" if why else "情緒配方：" + "、".join(
         f"{s} {n}" for s in ("已成立", "可以加", "要看一下", "未成立", "缺資料") if (n := sum(r[2] == s for r in recipes))))
     print(f"自我驗收：{out}；縮圖總覽：{sheet}")

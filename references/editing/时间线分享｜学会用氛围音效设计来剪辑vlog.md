@@ -19,7 +19,7 @@
 - **0:00–0:20（上海開場與街頭）**：同時疊 `City atmosphere`、`Road Rage Traffic Honk`、`Atmos Street traffic`、`Suburban traffic cobblestones`、`Atmos Tunnel`、`AMBIENCE City Food Court`。
 - **0:22–0:30（瀑布與熱帶綠植秘境反差段）**：瞬間切換為 `AMBIENCE Ocean`、`AMBIENCE River`、`AMBIENCE Birds`、`White_Noise_Waterfalls`、`Wind in the Forest`（鳥鳴＋水流＋瀑布白噪＋林風四層交織）。
 - **0:30–1:04（街頭、外灘、日常群像）**：細緻切分 `Intersection`、`Urban traffic mod busy train truck`、`Freeway Overpass`、`Restaurant Outside Terrace Walls`、`AMBIENCE City Crowded Street`、`Suburban day birds`、`Construction Ambience`。
-- **1:04–1:19（藍調與外灘夜景收尾）**：`City Traffic Noon Loop`、`AMBIENCE River`、`Atmos Street traffic`，最後在 **1:15** 音樂退場，留江面風聲收進黑底落款。
+- **1:04–1:19（藍調與外灘夜景收尾）**：`City Traffic Noon Loop`、`AMBIENCE River`、`Atmos Street traffic`，環境聲約在 **1:17** 先結束，音樂淡出到片尾。
 
 ### ③ 藍色軌（逐鏡精準 Foley ＋ 多層疊加轉場，高峰達 6–8 層）
 - **物件級 Foley（畫面有什麼動，耳朵就聽到什麼）**：

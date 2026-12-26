@@ -2,6 +2,7 @@
 
 - 來源：https://www.instagram.com/iamsarahsnow/ （2026-12-25）
 - 看了什麼：前約 50 則封面；四支影片逐格讀畫面字幕和貼文說明：[look better on camera](https://www.instagram.com/p/DefL0NfPwJO/)（5 萬讚）、[how i edit](https://www.instagram.com/p/DfAiaeZytvo/)、[sound natural on camera](https://www.instagram.com/p/DexJ-QyPnVK/)、[little movies](https://www.instagram.com/p/DgDVQUTxZMt/)
+- 第二輪：列出全部 378 則貼文，挑出跟拍攝、剪輯、創作有關的 22 支影片，用縮圖格看完（每 0.6 到 1.7 秒一格），再讀 [5 storytelling hooks](https://www.instagram.com/p/Dgs5AGxmOMh/) 和 [7 visual hooks](https://www.instagram.com/p/DgqeBHikXJr/) 兩則圖文。小字和一閃而過的字幕可能有漏。
 - 沒聽聲音：配樂、音效和語氣沒有分析。
 - 適合：在家口播、個人觀點短片、Reels 封面
 
@@ -24,7 +25,8 @@
 - **髮絲光**：打在頭髮上的小燈，燈本身沒入鏡，位置不確定。
 - 兩盞小燈是 Aputure，她說不知道型號。
 - **相機和收音**：Sony a7S III、Samyang 24mm f/1.8、Sennheiser 麥克風（她寫 mzs 600，可能是 MKE 600）。
-- 沒看到她提補光燈。
+- **補光和假陽光**：[早期影片](https://www.instagram.com/p/C7P3M9TMYW7/)（46–56 秒）畫出三盞燈：主光在左上、補光在右上、一盞當陽光從右側低角度打在桌面。先全暗，再一盞一盞開。口播那支沒提補光。
+- **柔光罩**：[DELjoM4vFlA](https://www.instagram.com/p/DELjoM4vFlA/)（17–23 秒）拍到實物，大型圓罩，前面裝了蜂巢格柵，光不會散到背景。
 
 ## 影片風格
 
@@ -54,6 +56,41 @@
 8. 先離開休息，回來再看，大部分要改的地方是這時候看到的。
 9. 最後才校色、調色、輸出。
 
+## 開場
+
+- 前 3 秒要同時有三樣東西：一句好開場、一個有動作的畫面、一個漸強音效，而且 3 秒內切一次畫面（[C9GaAIvs-tj](https://www.instagram.com/p/C9GaAIvs-tj/)）。
+- 讓人好奇，但不能讓人看不懂（[DPM3xMvkcXg](https://www.instagram.com/p/DPM3xMvkcXg/)）。
+- **畫面開場可以用**：東西打翻、看得見的變化（刷牆）、一個東西變成另一個、亮色物件、很難的事快速做完、像翻書一樣翻筆記本、東西朝鏡頭過來。
+- **故事開場可以用**：某個時間點發生的一件事、一段尋找的過程、一個大數字加意外、從對話中間開始、講別人的故事。
+
+## 結尾和循環
+
+- 結尾也要有一句像開場的話。開場讓人看下去，結尾讓人想分享，觀眾記得的是最後一句（[C8QrbeMM-CL](https://www.instagram.com/p/C8QrbeMM-CL/)）。
+- 做無縫循環（[DSX-wi7kf6H](https://www.instagram.com/p/DSX-wi7kf6H/)）：
+  1. 最後一句和第一句用一口氣連著錄，中間停頓會不自然。
+  2. 最後一格和第一格畫面要接得上。想不到點子，就從最後一格推近到第一格。
+  3. 最後一句用「因為」「所以」這類連接詞收尾，接回第一句。
+
+## 聲音和字幕
+
+- 閉著眼睛只聽聲音檢查一次，少什麼再補現場感的音效（DPM3xMvkcXg）。
+- 字幕是構圖的一部分：拍的時候就先想好字放哪裡，加一點光暈和輕微抖動（C8QrbeMM-CL）。
+- 字距用手調。她示範在 After Effects 裡手動拉開 f 和 i，比較好讀（[DJ5tdIRs12G](https://www.instagram.com/p/DJ5tdIRs12G/)，14–22 秒）。
+- 關掉聲音也要看得懂。
+
+## 拍攝安排
+
+- 一天拍好幾支：同一個廚房、同一組燈，換衣服和菜色（[DHeVtIIvugP](https://www.instagram.com/p/DHeVtIIvugP/)）。
+- 小空間可以重複用：她把同一張桌子轉向，一邊當客廳、一邊當廚房（[Dfr22sExLEW](https://www.instagram.com/p/Dfr22sExLEW/)，14–30 秒）。
+- 口播中間插俯拍桌面：紙卡、手繪圖、撕紙，講到哪裡手就做到哪裡。幾乎每支教學片都這樣做。
+- 想題目時先錄語音，轉成文字就有大綱（C9GaAIvs-tj）。
+- 先別買貴器材，先確定會說故事（[DJUF-IBuHrw](https://www.instagram.com/p/DJUF-IBuHrw/) 說明文字）。
+
+## 發布後看什麼
+
+- 她自己的目標值：分享率 1.25%、收藏率 1.5%、按讚率 5%（DJUF-IBuHrw，19–21 秒）。這是她帳號的經驗，不是通則。
+- 從每天發改成每週發一支，把時間放在品質（[DOFdoFHDeWk](https://www.instagram.com/p/DOFdoFHDeWk/)）。
+
 ## 說話自然（sound natural）
 
 - 看鏡頭中心偏下一點，不要盯著正中央。
@@ -66,6 +103,8 @@
 - 補畫面切點對準句子裡的詞，不是平均分配秒數。
 - 封面大字放在人後面，只讓頭髮擋住字的下緣。
 - 字體看這支片的風格選，不必照搬她的襯線字。
+- 最後一句和第一句一口氣錄，影片重播時接得起來。
+- 想要陽光感，另外打一盞低角度的硬光在桌面或牆上。
 
 ## 後製補得到和補不到的
 
